@@ -2510,7 +2510,7 @@ img{-webkit-user-drag:none;}
 @media(max-width:767px){
 .la-storefront-home .la-insta-topbar{position:relative!important;top:auto!important;left:auto!important;right:auto!important;width:auto!important;max-width:none!important;z-index:45!important;margin:0 -16px!important;padding:12px 16px!important;border-radius:0!important;border:0!important;transform:none!important;background:#0a1b2c!important;box-shadow:none!important}
 .la-storefront-home .la-insta-topbar + header.la-profile-header{padding:0!important;margin:0!important;min-height:0!important;max-width:none!important}
-.la-storefront-home .la-profile-header>.la-profile-card,.la-storefront-home .la-profile-header>.sm\\:hidden,.la-storefront-home .la-profile-header>.la-customer-quick-links,.la-storefront-home .la-profile-header>.home-quick-actions,.la-storefront-home .la-profile-header>.main-banner-wrap,.la-storefront-home .la-desktop-home-search{display:none!important}
+.la-storefront-home .la-profile-header>.la-profile-card,.la-storefront-home .la-profile-header>[class~="sm:hidden"],.la-storefront-home .la-profile-header>.la-customer-quick-links,.la-storefront-home .la-profile-header>.home-quick-actions,.la-storefront-home .la-profile-header>.main-banner-wrap,.la-storefront-home .la-desktop-home-search{display:none!important}
 .la-mobile-store{display:block;position:relative;z-index:41;background:radial-gradient(ellipse at 95% 22%,#245c81 0%,transparent 47%),linear-gradient(150deg,#0a1b2c 0%,#102b43 58%,#07111c 100%);margin:0 -16px 16px;padding:4px 16px 18px;border-radius:0 0 24px 24px;border-bottom:1px solid #29435b;color:#fff}
 .la-mobile-store-search{position:relative;z-index:50;margin:5px 0 20px}
 .la-mobile-store-search input{width:100%;height:46px;border-radius:999px;background:#f3f7fa;color:#16283b;padding:0 48px 0 16px;font-size:15px;border:0;outline:none}
@@ -7058,7 +7058,7 @@ ${clone.outerHTML}`;
         const ranked=displayAlbums.map(a=>({album:a,views:(Number(mobileAlbumViews[a.id])||0)+(a.photos||[]).reduce((n,p)=>n+(Number(photoDeviceViews[p.id])||0),0)}))
             .filter(a=>a.views>0).sort((a,b)=>b.views-a.views||albumRecencyTs(b.album)-albumRecencyTs(a.album)).slice(0,4);
         const ids=new Set(ranked.map(x=>x.album.id));
-        const fallback=activeAlbums.filter(a=>!ids.has(a.id)&&(!newestAlbum||a.id!==newestAlbum.id)).slice(0,4-ranked.length);
+        const fallback=[...activeAlbums.filter(a=>!ids.has(a.id)&&(!newestAlbum||a.id!==newestAlbum.id)),...(newestAlbum&&!ids.has(newestAlbum.id)?[newestAlbum]:[])].slice(0,4-ranked.length);
         return {albums:[...ranked.map(x=>x.album),...fallback],count:ranked.length};
     },[displayAlbums,activeAlbums,mobileAlbumViews,photoDeviceViews,newestAlbum]);
     const currentSubAlbums = useMemo(() => sortSubAlbums((currentAlbum && currentAlbum.subalbums) || []), [currentAlbum === null || currentAlbum === void 0 ? void 0 : currentAlbum.id, currentAlbum === null || currentAlbum === void 0 ? void 0 : currentAlbum.subalbums]);
