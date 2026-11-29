@@ -6,7 +6,7 @@
   <meta charset="UTF-8" />
   <!-- Las rutas de recursos siempre parten de la raíz, incluso en /ALBDAL/Primera. -->
   <base href="/" />
-  <script src="/short-links.js"></script>
+  <script src="/short-links.js?v=storefront-2"></script>
   <script>
   (() => {
     // Acceso admin unificado: misma pantalla y misma lógica en PC, iPhone y Android.
@@ -2536,6 +2536,57 @@ img{-webkit-user-drag:none;}
 .la-mobile-popular h2{font-size:20px;line-height:1.2;color:white;font-weight:900;margin:0 0 4px}
 .la-mobile-popular p.la-ms-caption{font-size:12px;color:#a3b8cb;margin:0 0 13px}
 .la-mobile-popular .home-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+</style>
+
+<style id="la-storefront-v2">
+.la-search-match-preview{width:88px;height:52px;flex:0 0 88px;position:relative;display:block;border-radius:10px;overflow:hidden;background:#152b40}
+.la-search-match-preview .la-search-match-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.48}
+.la-search-match-preview .gallery-cover-crests.compact{position:absolute!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;padding:2px!important;margin:0!important;background:linear-gradient(0deg,#0009,#0002)!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+.la-search-match-preview .gallery-cover-crest{width:32px!important;height:35px!important;background:transparent!important;border:0!important;box-shadow:none!important}
+.la-search-match-preview .gallery-cover-crest img{width:100%!important;height:100%!important;object-fit:contain!important;filter:drop-shadow(0 2px 3px #000)}
+.la-search-match-preview .gallery-cover-vs{min-width:10px!important;font-size:7px!important}
+.la-store-bottom-nav{display:none}
+.la-store-page-shell{min-height:100vh;background:#080e17;color:#fff;padding-bottom:100px}
+.la-store-page-top{max-width:900px;margin:auto;display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid #24364b}
+.la-store-page-top a{display:block}.la-store-page-top img{width:52px;height:44px;object-fit:contain}.la-store-page-top>span{font-weight:850;flex:1}.la-store-page-top button{width:42px;height:42px;border-radius:14px;background:#123b33;color:#6ee7b7;font-size:22px}
+.la-store-page-content{max-width:740px;margin:auto;padding:18px 16px 24px}
+.la-store-page-hero{position:relative;overflow:hidden;border-radius:24px;background:radial-gradient(ellipse at right top,#225c85,transparent 64%),linear-gradient(135deg,#102a43,#0b1727);border:1px solid #31536f;padding:23px 20px;margin:0 0 24px}
+.la-store-page-kicker{color:#7dd3fc;font-size:12px;font-weight:900;text-transform:uppercase;letter-spacing:.08em}
+.la-store-page-hero h1{font-size:clamp(27px,7vw,38px);font-weight:950;line-height:1.12;margin:9px 0;position:relative;z-index:1}
+.la-store-page-hero p{font-size:14px;line-height:1.5;color:#d8e9f7;position:relative;z-index:1;max-width:82%}
+.la-store-hero-icon{position:absolute;right:15px;top:20px;font-size:80px;color:#7dd3fc;opacity:.13;transform:rotate(-12deg)}
+.la-store-page-content h2{font-weight:850;font-size:19px;margin:24px 0 12px;color:#fff}
+.la-store-deals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.la-store-deals>div{background:linear-gradient(140deg,#173f62,#10233a);border:1px solid #366282;border-radius:18px;padding:15px 12px;display:grid;gap:6px}
+.la-store-deals small{font-size:12px;color:#b9dcf4;font-weight:750}.la-store-deals strong{font-size:clamp(22px,6vw,30px);font-weight:950;color:#fff}.la-store-deals span{font-size:10px;color:#b9dcf4}
+.la-store-page-cta{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;padding:13px 10px;margin:14px 0;color:#071624;background:linear-gradient(135deg,#7dd3fc,#38bdf8);border-radius:14px;font-weight:900;font-size:14px}
+.la-store-muted{font-size:12px;line-height:1.5;color:#a7bdd0;margin:12px 0}
+.la-store-promo-albums{display:grid;gap:8px}.la-store-promo-albums a{display:flex;align-items:center;gap:9px;padding:9px;border-radius:15px;background:#101f30;border:1px solid #273d55;color:#fff;text-decoration:none}
+.la-store-promo-copy{flex:1;min-width:0;display:grid;gap:4px;font-size:12px}.la-store-promo-copy b{overflow-wrap:anywhere}.la-store-promo-copy small{color:#a7bdd0;font-size:10px}.la-store-promo-percent{font-size:11px;font-weight:900;color:#7dd3fc;white-space:nowrap}
+.la-store-price-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;background:#101f30;border:1px solid #273d55;padding:12px 10px;border-radius:15px;margin:8px 0}
+.la-store-price-icon{display:grid;place-items:center;background:#183956;color:#7dd3fc;border-radius:11px;width:38px;height:38px}.la-store-price-row b{display:block;font-size:13px;line-height:1.35}.la-store-price-row small{display:block;font-size:11px;color:#abc1d3;line-height:1.35;margin-top:4px}.la-store-price-row strong{font-size:15px;color:#7dd3fc;font-weight:900;white-space:nowrap}
+.la-store-method{background:#101f30;border:1px solid #273d55;border-radius:20px;padding:16px;margin:14px 0}
+.la-store-method-title{display:flex;align-items:center;gap:12px}.la-store-method-title h2{margin:0}.la-store-method-title img{width:44px;height:38px;object-fit:contain}.la-store-method-title i{color:#7dd3fc;font-size:25px}
+.la-store-steps{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:15px}.la-store-steps li{display:flex;gap:12px;align-items:flex-start}.la-store-steps li>span{display:grid;place-items:center;flex:0 0 27px;height:27px;border-radius:50%;background:#1b4566;color:#c5ebff;font-size:12px;font-weight:900}.la-store-steps b{font-size:13px}.la-store-steps p{font-size:12px;color:#b7cadd;line-height:1.5;margin-top:3px}
+.la-store-page-shell .la-store-bottom-nav{display:flex;justify-content:center;gap:8px;background:#101d2c;border-top:1px solid #2b4057;padding:8px 10px;position:fixed;bottom:0;left:0;right:0;z-index:39}
+.la-store-bottom-nav a{flex:1;max-width:150px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#9aacbf;font-size:10px;font-weight:750;white-space:nowrap}
+.la-store-nav-icon{display:grid;place-items:center;height:31px;width:48px;border-radius:12px;font-size:20px}.la-store-bottom-nav a.is-active{color:#7dd3fc;font-weight:900}.la-store-bottom-nav a.is-active .la-store-nav-icon{background:#173b58;color:#7dd3fc}
+@media(max-width:767px){
+.la-store-nav-host .la-store-bottom-nav,.la-store-page-shell .la-store-bottom-nav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:39;background:#0c1725;border-top:1px solid #2d435c;padding:7px 6px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 28px #0005;gap:3px}
+.la-store-nav-host:has(.la-store-bottom-nav) .la-store-cart-bar{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+.la-store-nav-host:has(.la-store-bottom-nav) .cart-recovery-bar{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important}
+.la-store-nav-host:has(.la-store-cart-bar){padding-bottom:245px!important}
+.la-ms-brand-art{transform:none!important;background:radial-gradient(circle,#25648b80 0%,transparent 68%)!important;border:0!important;box-shadow:none!important;overflow:visible!important;height:140px!important}
+.la-ms-brand-art img{object-fit:contain!important;filter:drop-shadow(0 9px 15px #0007);width:100%!important;height:100%!important}
+.la-ms-actions button{background:linear-gradient(160deg,#ffffff19,#ffffff08)!important;min-height:92px!important;gap:6px!important}
+.la-ms-actions .la-ms-action-art{width:47px;height:47px;display:grid;place-items:center;border-radius:16px;background:linear-gradient(145deg,#72c7ff,#276aab);box-shadow:0 5px 10px #0005,inset 0 1px 2px #fff5;transform:rotate(-5deg)}
+.la-ms-actions .la-ms-action-art i{color:white!important;font-size:24px!important;filter:drop-shadow(0 2px 2px #0004);transform:rotate(5deg)}
+.la-ms-actions button:nth-child(2) .la-ms-action-art{background:linear-gradient(145deg,#a0deff,#3069a5)}
+.la-ms-actions button:nth-child(3) .la-ms-action-art{background:linear-gradient(145deg,#b6ddff,#5265b2)}
+.la-ms-actions button:nth-child(4) .la-ms-action-art{background:linear-gradient(145deg,#65dbb5,#16836c)}
+.la-ms-secondary .la-ms-action-art{display:inline;margin-right:4px}
+.la-mobile-popular .modern-album-card.team-open .team-album-reveal{opacity:1!important;visibility:visible!important;transform:none!important}
 }
 </style>
 </head>
@@ -6164,7 +6215,7 @@ function App() {
         }
         catch (_e) { }
     }, []);
-    const [route, setRoute] = useState(location.hash || "#/galeria");
+    const [route, setRoute] = useState(location.hash || LAShortLinks.resolve() || "#/galeria");
     const [albums, setAlbums] = useState(() => readAlbumCache());
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -6661,6 +6712,7 @@ function App() {
             const target = document.elementFromPoint(touch.clientX, touch.clientY);
             const albumButton = target && target.closest ? target.closest('[data-album-card-id]') : null;
             if (!albumButton) return;
+            if(albumButton.closest('.la-mobile-popular'))return; // El primer toque se procesa exclusivamente en el click de la tarjeta.
             const albumId = albumButton.getAttribute('data-album-card-id') || '';
             if (!albumId || albumId === lastId) return;
             lastId = albumId;
@@ -7822,10 +7874,9 @@ ${clone.outerHTML}`;
         onClick:()=>{ setAlbumSearch(""); handleAlbumCardTap(null,a); },
         className:"w-full flex items-center gap-3 text-left rounded-xl px-3 py-2 hover:bg-sky-500/15 focus:bg-sky-500/15 focus:outline-none"
     },
-        a.cover ? React.createElement("img", { src:toImgUrl(a.cover,100), loading:"lazy", alt:"",
-            className:"w-12 h-12 rounded-lg object-cover bg-neutral-900 shrink-0" }) :
-            React.createElement("span", { className:"w-12 h-12 rounded-lg bg-sky-900/30 flex items-center justify-center shrink-0" },
-                React.createElement("i", { className:"fas fa-images text-sky-300" })),
+        React.createElement('span',{className:'la-search-match-preview'},
+            a.cover?React.createElement('img',{src:toImgUrl(a.cover,160),loading:'lazy',alt:'',className:'la-search-match-photo'}):null,
+            renderGalleryCoverCrests(a,true)),
         React.createElement("span", { className:"flex-1 min-w-0" },
             React.createElement("strong", { className:"block text-sm text-white truncate" }, a.name),
             React.createElement("small", { className:"block text-[11px] text-neutral-400 truncate" },
@@ -7859,19 +7910,79 @@ ${clone.outerHTML}`;
                             React.createElement("span", { className:"album-cta-chip shrink-0" }, React.createElement("i", { className:"fas fa-arrow-right" }), " Ver"))))));
     };
     const mobileOfferPercent=Math.max(0,...displayAlbums.map(a=>Math.max((albumDirectDiscountInfo(a)||{}).percent||0,albumSiteDiscount(a.id)||0)));
-    const mobileStoreAction=(icon,label,action)=>React.createElement('button',{type:'button',onClick:action,key:label},React.createElement('i',{className:icon,'aria-hidden':true}),React.createElement('span',null,label));
+    const publicStoreRoutes=['#/promociones','#/precios','#/comoabonar'];
+    const publicStoreRoute=publicStoreRoutes.includes(route)?route:'';
+    const navigateStore=(target)=>{
+        setAlbumSearch('');setMobileRevealedAlbumId('');setMobilePromosOpen(false);
+        if(target===route){window.scrollTo(0,0);return;}
+        location.hash=target;
+        window.scrollTo(0,0);
+    };
+    const mobileStoreAction=(icon,label,action)=>React.createElement('button',{type:'button',onClick:action,key:label},
+        React.createElement('span',{className:'la-ms-action-art'},React.createElement('i',{className:icon,'aria-hidden':true})),
+        React.createElement('span',null,label));
+    const renderStoreNav=()=>React.createElement('nav',{className:'la-store-bottom-nav','aria-label':'Navegación principal'},
+        [['#/galeria','Inicio','fas fa-house'],['#/promociones','Promociones','fas fa-percent'],['#/precios','Precios','fas fa-tags'],['#/comoabonar','Cómo abonar','fas fa-wallet']].map(([target,label,icon])=>{
+            const active=publicStoreRoute?target===publicStoreRoute:target==='#/galeria';
+            return React.createElement('a',{key:target,href:target==='#/galeria'?'/':target.slice(1),className:active?'is-active':'','aria-current':active?'page':undefined,onClick:e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();navigateStore(target);}},
+                React.createElement('span',{className:'la-store-nav-icon'},React.createElement('i',{className:icon,'aria-hidden':true})),React.createElement('span',null,label));
+        }));
+    const storeContact=(message)=>window.open('https://wa.me/'+SELLER_PHONE+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
+    const renderStorePage=()=>{
+        const h=React.createElement;
+        const button=(label,fn,icon='fas fa-arrow-right')=>h('button',{type:'button',className:'la-store-page-cta',onClick:fn},h('i',{className:icon,'aria-hidden':true}),label);
+        const heading=(kicker,title,sub,icon)=>h('div',{className:'la-store-page-hero'},h('span',{className:'la-store-page-kicker'},kicker),h('i',{className:icon+' la-store-hero-icon','aria-hidden':true}),h('h1',null,title),h('p',null,sub));
+        const price=normalizePriceSettings(priceSettings);
+        const promoAlbums=displayAlbums.map(a=>({a,d:albumDirectDiscountInfo(a),site:albumSiteDiscount(a.id)})).filter(x=>x.d||x.site>0).sort((x,y)=>Math.max(y.site,y.d?y.d.percent:0)-Math.max(x.site,x.d?x.d.percent:0));
+        const priceRow=(label,value,note,icon)=>h('div',{className:'la-store-price-row',key:label},h('span',{className:'la-store-price-icon'},h('i',{className:icon})),h('div',null,h('b',null,label),h('small',null,note)),h('strong',null,value));
+        const steps=(items)=>h('ol',{className:'la-store-steps'},items.map((v,i)=>h('li',{key:i},h('span',null,i+1),h('div',null,h('b',null,v[0]),h('p',null,v[1])))));
+        return h('div',{className:'la-store-page-shell'},
+            h('header',{className:'la-store-page-top'},h('a',{href:'/',onClick:e=>{e.preventDefault();navigateStore('#/galeria');},'aria-label':'Volver al inicio'},h('img',{src:'/brand-logo.png?v=105',alt:BRAND})),h('span',null,BRAND),h('button',{type:'button',onClick:()=>storeContact('Hola Lucas! Necesito asesoramiento sobre las fotos.'),'aria-label':'Contactar por WhatsApp'},h('i',{className:'fab fa-whatsapp'}))),
+            h('main',{className:'la-store-page-content'},
+                publicStoreRoute==='#/promociones'&&h(React.Fragment,null,
+                    heading('Beneficios','Promociones vigentes','Elegí tus fotos favoritas y aprovechá los descuentos.','fas fa-percent'),
+                    h('h2',null,'Descuentos por cantidad'),
+                    h('div',{className:'la-store-deals'},[3,5].map(n=>h('div',{key:n},h('small',null,'Desde '+n+' fotos'),h('strong',null,Math.round(discountRate(n)*100)+'% OFF'),h('span',null,'Automático en el carrito')))),
+                    button('Encontrar mis fotos',()=>navigateStore('#/galeria'),'fas fa-futbol'),
+                    h('h2',null,'Galerías con promociones'),
+                    loading&&!displayAlbums.length?h('p',null,'Cargando promociones…'):promoAlbums.length?h('div',{className:'la-store-promo-albums'},promoAlbums.map(({a,d,site})=>h('a',{key:a.id,href:albumUrl(a.id,((a.subalbums||[])[0]||{}).id||''),onClick:e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();handleAlbumCardTap(null,a);}},h('span',{className:'la-search-match-preview'},a.cover&&h('img',{src:toImgUrl(a.cover,160),alt:'',loading:'lazy',className:'la-search-match-photo'}),renderGalleryCoverCrests(a,true)),h('span',{className:'la-store-promo-copy'},h('b',null,a.name),h('small',null,a.dateLabel||'Galería')),h('span',{className:'la-store-promo-percent'},'Hasta '+Math.max(site,d?d.percent:0)+'%')))):h('p',{className:'la-store-muted'},'Por el momento no hay promociones adicionales por galería.'),
+                    h('p',{className:'la-store-muted'},'Los descuentos se aplican según las condiciones de cada foto. Si tenés un cupón, ingresalo al finalizar tu compra.'),
+                    bannerSettings&&bannerSettings.visible&&h(MainHeaderBanners,{bannerSettings})),
+                publicStoreRoute==='#/precios'&&h(React.Fragment,null,
+                    heading('Tarifas · '+currentMonthLabel(),'Precios','Fotos digitales, álbumes completos y contratación de coberturas.','fas fa-tags'),
+                    h('h2',null,'Comprá tus fotos'),
+                    priceRow('Foto por la app',price.photoAppPrice,price.photoAppNote,'fas fa-image'),
+                    h('p',{className:'la-store-muted'},'Descuentos automáticos por cantidad. El valor final se muestra al seleccionar tus fotos.'),
+                    button('Ver promociones',()=>navigateStore('#/promociones'),'fas fa-percent'),
+                    h('h2',null,'Contrataciones y coberturas'),
+                    priceRow('Álbum completo · Córdoba Capital',price.albumCordobaPrice,price.albumCordobaNote,'fas fa-location-dot'),
+                    priceRow('Álbum completo · Fuera de Córdoba',price.albumOutsideCordobaPrice,price.albumOutsideCordobaNote,'fas fa-road'),
+                    priceRow('Inferiores · Álbum completo',price.inferioresAlbumPrice,price.inferioresAlbumNote,'fas fa-futbol'),
+                    priceRow('Inferiores · Tres categorías juntas',price.inferioresThreeCategoriesPrice,price.inferioresThreeCategoriesNote,'fas fa-people-group'),
+                    priceRow('Sesión individual en partido',price.sessionPrice,price.sessionNote,'fas fa-user'),
+                    priceRow('Partido nocturno',price.nightMatchPrice,price.nightMatchNote,'fas fa-moon'),
+                    button('Consultar y reservar por WhatsApp',()=>storeContact(buildPricesWhatsappMessage(price)),'fab fa-whatsapp')),
+                publicStoreRoute==='#/comoabonar'&&h(React.Fragment,null,
+                    heading('Compras seguras','Cómo abonar','Dos formas de pagar tus fotos. Elegí la que te resulte más cómoda.','fas fa-wallet'),
+                    h('section',{className:'la-store-method'},h('div',{className:'la-store-method-title'},h('img',{src:MP_LOGO,alt:''}),h('h2',null,'Mercado Pago')),
+                    steps([['Elegí tus fotos','Abrí una galería y agregá las fotos al carrito.'],['Procedé a comprar','Completá tus datos, revisá el pedido y los descuentos.'],['Pagá con Mercado Pago','Elegí esta opción si está disponible y completá el pago en Mercado Pago.'],['Descargá tus fotos','Cuando el pago se apruebe, volvé a la app y accedé a las descargas o a Mis compras.'] ])),
+                    h('section',{className:'la-store-method'},h('div',{className:'la-store-method-title'},h('i',{className:'fas fa-building-columns'}),h('h2',null,'Transferencia')),
+                    steps([['Armá tu pedido','Seleccioná las fotos y completá tus datos en el carrito.'],['Elegí transferencia','Tocá Hablar con Lucas para abonar por transferencia.'],['Coordiná el pago','Confirmá el alias y el importe por WhatsApp antes de transferir.'],['Enviá el comprobante','Mandá el comprobante a Lucas para que confirme el pago y coordine la entrega.'] ]),button('Consultar por transferencia',()=>storeContact('Hola Lucas! Quiero consultar cómo abonar por transferencia.'),'fab fa-whatsapp')),
+                    button('Buscar mis fotos',()=>navigateStore('#/galeria'),'fas fa-images'))),
+            renderStoreNav());
+    };
     const renderMobileStorefront=()=>React.createElement('section',{className:'la-mobile-store','aria-label':'Inicio de la galería'},
         React.createElement('div',{className:'la-mobile-store-search'},
             React.createElement('input',{type:'search',value:albumSearch,onChange:e=>setAlbumSearch(e.target.value),placeholder:'Buscar equipo, partido o categoría',autoComplete:'off',spellCheck:false,'aria-label':'Buscar equipo, partido o categoría','aria-controls':'la-mobile-search-results'}),
             React.createElement('span',{className:'la-ms-search-icon'},React.createElement('i',{className:'fas fa-search','aria-hidden':true})),
             norm(albumSearch)&&React.createElement('div',{id:'la-mobile-search-results',className:'absolute left-0 right-0 top-full mt-2 z-50 max-h-72 overflow-y-auto rounded-2xl border border-sky-400/30 bg-[#0a111e] shadow-xl p-2',role:'listbox'},homeSearchAlbums.length?homeSearchAlbums.slice(0,8).map(renderHomeSearchSuggestion):React.createElement('p',{className:'p-3 text-sm text-neutral-300'},'Sin resultados'))),
-        React.createElement('button',{type:'button',className:'la-ms-offer',onClick:()=>setMobilePromosOpen(true)},
+        React.createElement('button',{type:'button',className:'la-ms-offer',onClick:()=>navigateStore('#/promociones')},
             React.createElement('div',{className:'la-ms-offer-copy'},React.createElement('small',null,'Descuentos por cantidad'),React.createElement('strong',null,'Hasta 15% OFF'),React.createElement('p',null,'Llevá 3 fotos o más y pagá menos.'),React.createElement('em',null,mobileOfferPercent>0?'También: hasta '+mobileOfferPercent+'% en galerías seleccionadas ›':'Ver todas las promociones ›')),
-            React.createElement('span',{className:'la-ms-art','aria-hidden':true},newestAlbum&&newestAlbum.cover?React.createElement('img',{src:toImgUrl(newestAlbum.cover,320),alt:'',loading:'lazy',onError:e=>{e.currentTarget.style.display='none';}}):React.createElement('i',{className:'fas fa-camera'}))),
+            React.createElement('span',{className:'la-ms-art la-ms-brand-art','aria-hidden':true},React.createElement('img',{src:'/brand-logo.png?v=105',alt:''}))),
         React.createElement('div',{className:'la-ms-actions'},
             mobileStoreAction('fas fa-futbol','Partidos',()=>setMatchPickerOpen(true)),
-            mobileStoreAction('fas fa-tags','Precios',()=>setBookingOpen(true)),
-            mobileStoreAction('fas fa-percent','Promociones',()=>setMobilePromosOpen(true)),
+            mobileStoreAction('fas fa-tags','Precios',()=>navigateStore('#/precios')),
+            mobileStoreAction('fas fa-percent','Promociones',()=>navigateStore('#/promociones')),
             mobileStoreAction('fab fa-whatsapp','Contacto',()=>window.open('https://wa.me/'+SELLER_PHONE,'_blank','noopener,noreferrer'))),
         React.createElement('div',{className:'la-ms-secondary'},
             mobileStoreAction('fas fa-heart','Favoritas ('+favoriteIds.length+')',()=>setFavoritesOpen(true)),
@@ -10254,7 +10365,9 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         React.createElement("button", { onClick: handleGenerateCover, className: "mt-4 bg-amber-500 text-black font-black px-5 py-3 rounded-xl" },
                             React.createElement("i", { className: "fas fa-wand-magic-sparkles mr-2" }),
                             "Generar y guardar car\u00E1tula")))));
-    return React.createElement("div", { className: "min-h-screen pb-36"+(!currentAlbum?" la-storefront-home":""), onContextMenu: e => e.preventDefault() },
+    if(publicStoreRoute)return renderStorePage();
+    return React.createElement("div", { className: "min-h-screen pb-36 la-store-nav-host"+(!currentAlbum?" la-storefront-home":""), onContextMenu: e => e.preventDefault() },
+        !bulkQuoteMode&&!checkoutOpen&&renderStoreNav(),
         React.createElement("div", { className: "max-w-6xl mx-auto px-4 pt-0 pb-8" },
             React.createElement("div", { className: "la-insta-topbar" },
                 React.createElement("div", { className: "la-insta-brand" },
@@ -11103,7 +11216,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
         !bulkQuoteMode && cart.length > 0 && !checkoutOpen && React.createElement("button", { onClick: openCheckout, className: "mobile-buy-shortcut" },
             React.createElement("i", { className: "fas fa-cart-shopping" }),
             " Ir a comprar"),
-        !bulkQuoteMode && cart.length > 0 && React.createElement("div", { className: "fixed bottom-4 sm:bottom-6 inset-x-0 mx-auto w-[calc(100vw-24px)] sm:w-[calc(100%-32px)] max-w-2xl z-40 up" },
+        !bulkQuoteMode && cart.length > 0 && React.createElement("div", { className: "la-store-cart-bar fixed bottom-4 sm:bottom-6 inset-x-0 mx-auto w-[calc(100vw-24px)] sm:w-[calc(100%-32px)] max-w-2xl z-40 up" },
             React.createElement("div", { className: "buy-gradient rounded-3xl p-3 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3" },
                 React.createElement("div", { className: "flex items-center gap-3 w-full sm:w-auto" },
                     React.createElement("div", { className: "bg-sky-500/20 border border-sky-300/35 text-white w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-xl shadow-lg" }, cart.length),
