@@ -10786,9 +10786,6 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
             onHold:holdMatchStory,paused:matchStoryPaused
         }),
         introOpen && !loading && allPhotos.length > 0 && route !== "#/admin" && React.createElement(PurchaseIntro, { photos: allPhotos, onClose: () => setIntroOpen(false) }),
-        currentAlbum && React.createElement("button", { onClick: () => setIntroOpen(true), className: "purchase-help-floating" },
-            React.createElement("i", { className: "fas fa-circle-question" }),
-            "¿Cómo compro las fotos?"),
         CLUB_ENABLED && clubModalOpen && React.createElement("button", { type:"button", onClick:closeClub, className:"club-global-close", "aria-label":"Cerrar Club de beneficios", title:"Cerrar Club" }, React.createElement("i", { className:"fas fa-xmark" })),
         CLUB_ENABLED && clubModalOpen && React.createElement(Modal, { onClose:closeClub, max:"max-w-2xl" },
             React.createElement("div", { className:"club-modal-shell relative" },
