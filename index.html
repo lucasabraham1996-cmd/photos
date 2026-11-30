@@ -6,6 +6,23 @@
   <meta charset="UTF-8" />
   <!-- Las rutas de recursos siempre parten de la raíz, incluso en /ALBDAL/Primera. -->
   <base href="/" />
+  <link rel="manifest" id="la-manifest-link" href="/manifest.webmanifest" />
+  <script>
+  (() => {
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      window.LA_PUBLIC_INSTALL_PROMPT = event;
+    });
+    window.addEventListener('appinstalled', () => {
+      window.LA_PUBLIC_INSTALL_PROMPT = null;
+    });
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/app-service-worker.js', {scope:'/'}).catch(error => console.warn('Instalación PWA:', error));
+      }, {once:true});
+    }
+  })();
+  </script>
   <script src="/short-links.js?v=storefront-2"></script>
   <script>
   (() => {
@@ -2531,6 +2548,10 @@ img{-webkit-user-drag:none;}
 .la-ms-actions i{font-size:23px;color:#7dd3fc}
 .la-ms-actions button:last-child i{color:#6ee7b7}
 .la-ms-secondary{display:flex;gap:8px;margin-top:11px}
+.la-ms-install{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:11px 13px;border:1px solid #42759b;border-radius:14px;background:linear-gradient(125deg,#163b58,#0c2034);color:#f0f9ff;text-align:left;box-shadow:0 4px 12px #0003}
+.la-ms-install .la-ms-install-icon{display:grid;place-items:center;flex:0 0 38px;height:38px;border-radius:12px;background:linear-gradient(145deg,#81d4fa,#2678b9);color:#fff;font-size:20px}
+.la-ms-install strong{display:block;font-size:13px;font-weight:850}.la-ms-install small{display:block;color:#b9d8ef;font-size:11px;margin-top:2px}.la-ms-install .la-ms-install-arrow{margin-left:auto;color:#7dd3fc}
+.la-ms-install:focus-visible{outline:2px solid #7dd3fc;outline-offset:2px}
 .la-ms-secondary button{flex:1;min-height:36px;border:1px solid #36516b;border-radius:11px;color:#e0f2fe;font-size:11px;font-weight:750;background:#091929}
 .la-mobile-popular{display:block;margin:19px 0 22px}
 .la-mobile-popular h2{font-size:20px;line-height:1.2;color:white;font-weight:900;margin:0 0 4px}
@@ -2988,6 +3009,10 @@ function applyIphoneHeadAssets(iconUrl) {
             try { return new URL('./', window.location.href).href; } catch (_e) { return window.location.href.split('#')[0]; }
         })();
         const launchAdmin = location.hash === '#/admin' || new URLSearchParams(location.search).get('admin') === '1';
+        if (!launchAdmin) {
+            setRelLink('manifest', '/manifest.webmanifest', 'la-manifest-link');
+            return;
+        }
         const manifest = {
             name: launchAdmin ? `${BRAND} · Admin` : BRAND,
             short_name: launchAdmin ? 'LA Admin' : 'Lucas Abraham',
@@ -6509,6 +6534,26 @@ function App() {
     const [matchPickerOpen, setMatchPickerOpen] = useState(false);
     const [priceAdminOpen, setPriceAdminOpen] = useState(false);
     const [iphoneInstallOpen, setIphoneInstallOpen] = useState(false);
+    const [publicInstallOpen, setPublicInstallOpen] = useState(false);
+    const [publicAppInstalled, setPublicAppInstalled] = useState(() => navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches);
+    useEffect(() => {
+        const installed = () => { setPublicAppInstalled(true); setPublicInstallOpen(false); };
+        window.addEventListener('appinstalled', installed);
+        return () => window.removeEventListener('appinstalled', installed);
+    }, []);
+    const installPublicApp = async () => {
+        const event = window.LA_PUBLIC_INSTALL_PROMPT;
+        if (event) {
+            window.LA_PUBLIC_INSTALL_PROMPT = null;
+            try {
+                await event.prompt();
+                const choice = await event.userChoice;
+                if (choice && choice.outcome === 'accepted') { setPublicAppInstalled(true); return; }
+                return;
+            } catch (_) {}
+        }
+        setPublicInstallOpen(true);
+    };
     const [purchaseHelpOpen, setPurchaseHelpOpen] = useState(false);
     const [activeSubAlbum, setActiveSubAlbum] = useState('');
     const [sharedReady, setSharedReady] = useState(false);
@@ -7990,6 +8035,10 @@ ${clone.outerHTML}`;
             mobileStoreAction('fas fa-tags','Precios',()=>navigateStore('#/precios')),
             mobileStoreAction('fas fa-percent','Promociones',()=>navigateStore('#/promociones')),
             mobileStoreAction('fab fa-whatsapp','Contacto',()=>window.open('https://wa.me/'+SELLER_PHONE,'_blank','noopener,noreferrer'))),
+        !publicAppInstalled && React.createElement('button',{type:'button',className:'la-ms-install',onClick:installPublicApp},
+            React.createElement('span',{className:'la-ms-install-icon','aria-hidden':true},React.createElement('i',{className:'fas fa-mobile-screen-button'})),
+            React.createElement('span',null,React.createElement('strong',null,'Descargar app'),React.createElement('small',null,'Instalá la galería en tu celular')),
+            React.createElement('i',{className:'fas fa-download la-ms-install-arrow','aria-hidden':true})),
         React.createElement('div',{className:'la-ms-secondary'},
             mobileStoreAction('fas fa-heart','Favoritas ('+favoriteIds.length+')',()=>setFavoritesOpen(true)),
             mobileStoreAction('fas fa-receipt','Mis compras',()=>setMpHistoryOpen(true))));
@@ -11141,6 +11190,19 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         React.createElement("button",{type:"button",onClick:openPrivateReceiptFromInput,disabled:!privateReceiptInput.trim(),className:"mt-2 rounded-lg bg-sky-700 px-3 py-2 text-white"},"Recuperar"),
                         privateReceiptError&&React.createElement("p",{role:"status"},privateReceiptError))))),
         checkoutOpen && checkoutSaveError && React.createElement("div", { className:"checkout-save-error", role:"alert" }, checkoutSaveError, React.createElement("button", { type:"button", onClick:()=>navigator.clipboard.writeText(checkoutOrderCode||'').catch(()=>{}), className:"checkout-save-copy" }, "Copiar código")),
+        publicInstallOpen && !admin && React.createElement(Modal,{onClose:()=>setPublicInstallOpen(false),max:'max-w-md'},
+            React.createElement('div',{className:'rounded-3xl bg-neutral-950 border border-sky-400/20 p-5 text-white'},
+                React.createElement('div',{className:'flex items-center gap-3 mb-4'},
+                    React.createElement('img',{src:'/site-icon-dark-la.png',alt:'lucasabraham.ph',className:'w-14 h-14 rounded-2xl'}),
+                    React.createElement('div',null,React.createElement('h2',{className:'text-xl font-black'},'Instalá la app'),React.createElement('p',{className:'text-xs text-slate-300'},'Acceso directo a tus fotos desde el inicio del celular'))),
+                React.createElement('div',{className:'rounded-2xl bg-white/5 border border-white/10 p-4 mb-3'},
+                    React.createElement('h3',{className:'font-bold mb-2'},React.createElement('i',{className:'fab fa-apple mr-2'}),'iPhone / iPad'),
+                    React.createElement('p',{className:'text-sm text-slate-300 leading-relaxed'},'Abrí lucasabrahamph.com en Safari. Tocá Compartir, elegí Agregar a pantalla de inicio y confirmá Agregar. Si aparece Abrir como app web, dejalo activado.')),
+                React.createElement('div',{className:'rounded-2xl bg-white/5 border border-white/10 p-4 mb-3'},
+                    React.createElement('h3',{className:'font-bold mb-2'},React.createElement('i',{className:'fab fa-android mr-2'}),'Android'),
+                    React.createElement('p',{className:'text-sm text-slate-300 leading-relaxed'},'Abrí lucasabrahamph.com en Chrome. Tocá los tres puntos y elegí Instalar aplicación o Añadir a pantalla de inicio. Confirmá la instalación.')),
+                React.createElement('p',{className:'text-xs text-slate-400 mb-4'},'Si estás dentro de Instagram o WhatsApp, abrí el enlace en Safari o Chrome. No necesitás descargar ningún archivo ni entrar a una tienda. La app requiere conexión a internet.'),
+                React.createElement('button',{type:'button',onClick:()=>setPublicInstallOpen(false),className:'w-full py-3 rounded-xl bg-sky-600 text-white font-bold'},'Entendido'))),
         iphoneInstallOpen && admin && React.createElement(IphoneInstallModal, { onClose: () => setIphoneInstallOpen(false), onDownload: downloadAppForIphone, onCopy: copyGalleryInstallUrl, onOpen: () => window.open(getGalleryInstallUrl(), '_blank') }),
         priceAdminOpen && admin && React.createElement(PriceAdminModal, { onClose: () => setPriceAdminOpen(false), priceSettings: priceSettings, setPriceSettings: setPriceSettings, setAdminMessage: setAdminMessage }),
         mobilePromosOpen && React.createElement(Modal,{onClose:()=>setMobilePromosOpen(false),max:'max-w-md',modalType:'promotions'},
