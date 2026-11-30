@@ -53,32 +53,7 @@ def sheet_rows(tab):
 
 # Read only public storefront controls; never export orders, secrets or administrative tabs.
 CONTROL_GID = '2026113001'
-CONTROL_HEADERS = ['Álbum / partido', 'Estado original', 'Estado nuevo', 'Descuento directo %', 'Precio álbum completo 
-    manifest = json.loads((ROOT/'scripts/gallery-source-manifest.json').read_text(encoding='utf-8'))
-    assert len(manifest) >= 40 and len({tab['gid'] for tab in manifest}) == len(manifest) and all(not tab['name'].startswith('__') for tab in manifest)
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        albums = list(pool.map(sheet_rows, manifest))
-    assert len(albums) == len(manifest)
-    assert sum(len(a['rows']) for a in albums) > 100
-    # If controls were previously active, never replace them silently after a failed read.
-    old_path = ROOT/'gallery-snapshot.json'
-    try:
-        controls = load_controls()
-    except Exception as error:
-        previous = json.loads(old_path.read_text(encoding='utf-8')) if old_path.exists() else {}
-        if previous.get('controlAppLoaded'):
-            raise
-        print('CONTROL APP not yet accessible; keeping original gallery settings:', error, flush=True)
-        controls = None
-    if controls is not None:
-        albums = [apply_controls(album, controls) for album in albums]
-        print('CONTROL APP loaded:', len(controls), 'rows', flush=True)
-    output = {'ok':True,'albums':albums,'controlAppLoaded':controls is not None}
-    (ROOT/'gallery-snapshot.json').write_text(json.dumps(output, ensure_ascii=False, separators=(',',':')), encoding='utf-8')
-    print('Complete gallery snapshot:', len(albums), 'sheets', flush=True)
-
-if __name__ == '__main__': export()
-, 'Cupón adicional', 'Categorías']
+CONTROL_HEADERS = ['Álbum / partido', 'Estado original', 'Estado nuevo', 'Descuento directo %', 'Precio álbum completo $', 'Cupón adicional', 'Categorías']
 
 def album_key(name):
     import re
@@ -158,7 +133,20 @@ def export():
         albums = list(pool.map(sheet_rows, manifest))
     assert len(albums) == len(manifest)
     assert sum(len(a['rows']) for a in albums) > 100
-    output = {'ok':True,'albums':albums}
+    # If controls were previously active, never replace them silently after a failed read.
+    old_path = ROOT/'gallery-snapshot.json'
+    try:
+        controls = load_controls()
+    except Exception as error:
+        previous = json.loads(old_path.read_text(encoding='utf-8')) if old_path.exists() else {}
+        if previous.get('controlAppLoaded'):
+            raise
+        print('CONTROL APP not yet accessible; keeping original gallery settings:', error, flush=True)
+        controls = None
+    if controls is not None:
+        albums = [apply_controls(album, controls) for album in albums]
+        print('CONTROL APP loaded:', len(controls), 'rows', flush=True)
+    output = {'ok':True,'albums':albums,'controlAppLoaded':controls is not None}
     (ROOT/'gallery-snapshot.json').write_text(json.dumps(output, ensure_ascii=False, separators=(',',':')), encoding='utf-8')
     print('Complete gallery snapshot:', len(albums), 'sheets', flush=True)
 
