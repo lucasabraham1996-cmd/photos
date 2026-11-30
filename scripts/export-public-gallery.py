@@ -82,19 +82,7 @@ if __name__ == '__main__': export()
 
 def album_key(name):
     import re
-    return re.sub(r'\s[-–—]\s(Escuelita|Participando)
-    manifest = json.loads((ROOT/'scripts/gallery-source-manifest.json').read_text(encoding='utf-8'))
-    assert len(manifest) >= 40 and len({tab['gid'] for tab in manifest}) == len(manifest) and all(not tab['name'].startswith('__') for tab in manifest)
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        albums = list(pool.map(sheet_rows, manifest))
-    assert len(albums) == len(manifest)
-    assert sum(len(a['rows']) for a in albums) > 100
-    output = {'ok':True,'albums':albums}
-    (ROOT/'gallery-snapshot.json').write_text(json.dumps(output, ensure_ascii=False, separators=(',',':')), encoding='utf-8')
-    print('Complete gallery snapshot:', len(albums), 'sheets', flush=True)
-
-if __name__ == '__main__': export()
-, '', name.split(':')[0], flags=re.I).strip()
+    return re.sub(r'\s[-–—]\s(Escuelita|Participando)$', '', name.split(':')[0], flags=re.I).strip()
 
 def load_controls():
     errors = []
