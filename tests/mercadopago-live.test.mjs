@@ -451,6 +451,15 @@ test('El bundle para el editor se comporta igual y conserva rutas del piloto',()
   assert.equal(page.status,200);assert.match(await page.text(),/Una compra real/);
   assert.equal((await f.request('/api/basket-checkout',{},{},'POST',bundleWorker)).status,401);
 }));
+test('Compra pública admite una letra y un dígito, pero no datos vacíos',()=>withFixture(async f=>{
+  f.env.MP_LIVE_MODE='public';
+  for(const buyer of [{name:'',phone:'1'},{name:'A',phone:''},{name:'123',phone:'1'}]){
+    const response=await f.request('/api/live-checkout',f.input(1,{buyer}));
+    assert.equal(response.status,400);
+  }
+  const purchase=await f.create(f.input(1,{buyer:{name:'A',phone:'1'}}));
+  assert.equal(purchase.quote.amount,2000);
+}));
 test('Rate limit rechaza el séptimo intento y no crea pedidos adicionales',()=>withFixture(async f=>{
   for(let i=0;i<6;i++)assert.equal((await f.request('/api/live-checkout',f.input(),{'X-Setup-Key':'incorrecta'})).status,401);
   assert.equal((await f.request('/api/live-checkout',f.input(),{'X-Setup-Key':'admin-fixture'})).status,429);
@@ -475,9 +484,11 @@ test('Sincroniza el catálogo real de más de 1,5 MB sin alterar el pedido acred
   assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM la_mp_catalog WHERE updated_at=(SELECT updated_at FROM la_mp_pricing WHERE id=1)').get().n,albums.length);
   assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM la_mp_live_orders').get().n,1);
   const old=await f.download(paid);assert.equal(old.status,200);await old.arrayBuffer();
-  const album=albums[0],photo=album.photos[0];
-  const next=await f.create(f.input(1,{selection:{kind:'photos',items:[{album_id:album.id,photo_id:photo.id}]}}));
-  assert.equal(next.quote.catalog_amount,2000);
+  const album=albums.find(a=>a.isEvent&&a.photos.some(p=>!p.free&&p.directDiscountPercent===50))||albums.find(a=>a.photos.some(p=>!p.free&&!p.directDiscountPercent));
+  const photo=album.photos.find(p=>!p.free&&(album.isEvent?p.directDiscountPercent===50:!p.directDiscountPercent));
+  const expected=Math.round(2000*(1-(photo.directDiscountPercent||0)/100));
+  const next=await f.create(f.input(1,{expected_total:expected,selection:{kind:'photos',items:[{album_id:album.id,photo_id:photo.id}]}}));
+  assert.equal(next.quote.catalog_amount,expected);
 }));
 test('Un administrador sincroniza una galería ausente y reintenta el mismo carrito sin duplicar cobros',()=>withFixture(async f=>{
   const p=await f.create();await f.download(p);f.paid(p);await f.notify(p);await (await f.download(p)).arrayBuffer();
@@ -552,7 +563,7 @@ function appHarness(f,config={mode:'validation',available:true,validation_amount
     mpCatalogueBusyRef:{current:false},mpCatalogueSetupKey:'admin-fixture',mpCatalogueSync:{status:'idle',message:''},
     mpZipLoaderRef:{current:null},mpZipBusy:false,
     mpMobilePreview:null,mpMobilePreviewBusy:false,mpPreviewBlobRef:{current:''},
-    selectedPhotos:[{id:'photo-0',albumId:'album-01'}],checkoutTotal:2000,checkoutPrint:false,appliedCoupon:null,
+    selectedPhotos:[{id:'photo-0',albumId:'album-01'}],checkoutTotal:2000,checkoutPrint:false,appliedCoupon:null,manualEventCoupon:false,
     checkoutBuyerName:'Lucas Abraham',checkoutBuyerPhone:'3515580770',
     cart:['photo-0'],printedPhotoIds:[],
     printSelectedPhotos:[],displayAlbums:[],sourceDisplayAlbums:[],discountSettings:{},coupons:[],
