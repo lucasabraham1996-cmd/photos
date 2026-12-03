@@ -23,7 +23,7 @@
     }
   })();
   </script>
-  <script src="/short-links.js?v=storefront-2"></script>
+  <script src="/short-links.js?v=events-3"></script>
   <script>
   (() => {
     // Acceso admin unificado: misma pantalla y misma lógica en PC, iPhone y Android.
@@ -4105,7 +4105,7 @@ function promiseAnySafe(promises) {
 async function fetchGalleryData({ force = false } = {}) {
     let snapshotError = null;
     try {
-        const snapshotUrl = force ? `./gallery-snapshot.json?v=${Date.now()}` : './gallery-snapshot.json';
+        const snapshotUrl = `/gallery-snapshot.json?v=event-v2-${force ? Date.now() : Math.floor(Date.now()/300000)}`;
         const response = await fetch(snapshotUrl, { cache: force ? 'no-store' : 'no-cache' });
         if (!response.ok) throw new Error('No se pudo consultar el respaldo de la galería');
         const data = await response.json();
@@ -10587,6 +10587,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                             React.createElement("b", null, "Actualizando galería"),
                             React.createElement("p", { className: "text-[11px] opacity-80 leading-tight" }, "La portada ya está disponible mientras buscamos novedades."))),
                     !norm(albumSearch) && newestAlbum && renderNewestGalleryHero(),
+                    !norm(albumSearch) && activeAlbums.some(a=>a.isEvent) && React.createElement("section",{className:"mt-5 mb-5"},React.createElement("h2",{className:"text-xl font-black mb-3"},"Actos y eventos"),React.createElement("div",{className:"home-gallery-grid"},activeAlbums.filter(a=>a.isEvent).map(renderHomeAlbumCard))),
                     !norm(albumSearch) && mobilePopular.albums.length>0 && React.createElement('section',{className:'la-mobile-popular','aria-label':'Álbumes más vistos'},
                         React.createElement('h2',null,mobilePopular.count?'Álbumes más vistos':'Álbumes para explorar'),
                         React.createElement('p',{className:'la-ms-caption'},mobilePopular.count===4?'Según tus visitas en este dispositivo.':mobilePopular.count?'Tus álbumes más vistos y otras galerías recientes.':'Galerías recientes. Tus más vistos aparecerán al navegar.'),

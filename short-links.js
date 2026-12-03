@@ -36,6 +36,7 @@
   }
   function matchCode(name, album) {
     let title=String(name||'').split(':')[0].trim();
+    if(album&&album.isEvent)title='Evento | '+title;
     const parts=title.split(/\s+(?:vs\.?|versus|contra)\s+|\s+[-–—]\s+/i)
       .map(s=>s.trim()).filter(Boolean);
     while(parts.length>2 && /^(primera|reserva|cebollitas|festejos|escuelita|galeria|participando|cuarta|quinta|sexta|septima|octava|inferiores)$/i.test(ascii(parts[parts.length-1]))) parts.pop();
@@ -99,6 +100,7 @@
       const primary=subs.length?String(subs[0].id):'';
       byAlbum.set(id,'/'+base);
       bySlug.set(base.toLowerCase(),{albumId:id,subAlbumId:primary});
+      if(a.isEvent&&a.eventShift){const shift=(base+'/'+categorySegment(a.eventShift)).toLowerCase();if(!bySlug.has(shift))bySlug.set(shift,{albumId:id,subAlbumId:primary});}
       for(const sub of subs) {
         const subid=String(sub.id),categoryBase=categorySegment(sub.name||subid);
         let path=base+'/'+categoryBase,n=2;
