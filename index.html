@@ -4942,6 +4942,7 @@ function normalizeAlbums(data) {
             const values = Object.values(row || {}).map(v => String(v || "").trim());
             const name = pick(row, ["nombre de foto", "nombre_foto", "nombre foto", "nombre", "name", "titulo", "title", "archivo", "filename", "foto", "jugador", "player"]) || values[1] || `Foto ${i + 1}`;
             const promoEntries = parsePhotoPromotions(pick(row, ["promociones", "promocion", "promoción"]));
+            if(eventSheet&&norm(albumName).includes('aeronautica_argentina')&&norm(originalSubAlbumName)==='turno_tarde')for(const p of parsePhotoPromotions('CONOCIDOSAERO50%; FAMILIAAERO100%'))if(!promoEntries.some(x=>x.code===p.code))promoEntries.push(p);
             return {
                 id: eventSheet ? `${albumId}_foto_${extractDriveId(rawUrl)||i+1}` : `${subAlbumId}_${i + 1}`,
                 albumId,
@@ -8814,11 +8815,11 @@ En breve te las preparo y te las envío por acá 😊
         const amount=selectedPhotos.length?checkoutTotal:mpTrialPurchase&&mpTrialPurchase.amount||0;
         const printCount=selectedPhotos.length?printSelectedPhotos.length:mpTrialPurchase&&mpTrialPurchase.order_data&&mpTrialPurchase.order_data.printCount||0;
         const details=photos.length>60 ? ('📋 La selección completa de '+photos.length+' fotos quedó registrada en el pedido '+orderCode+'; Lucas puede ver cada archivo y enlace desde Administración.') : photos.map(p=>'• '+p.albumName+' · '+(p.name||p.code||p.id)).join('\n');
-        const message='¡Hola, Lucas! 👋😊 Me gustaron estas fotos y quisiera abonarlas por transferencia bancaria 📸⚽\n\n'+details+
+        const message=(manualEventCoupon?'¡Hola, Lucas! Quiero confirmar estas fotos del acto con mi cupón. 📸\n\n':'¡Hola, Lucas! 👋😊 Me gustaron estas fotos y quisiera abonarlas por transferencia bancaria 📸⚽\n\n')+details+
 
             (orderCode?'\n\n🧾 *Código de pedido: '+orderCode+'*':'')+'\n📸 *Cantidad de fotos: '+photos.length+'*'+'\n\n💰 *Total de la selección: '+formatPrice(amount)+'*'+
             (printCount?'\n🖼️ También seleccioné impresión 10x15 de '+printCount+' fotos.':'')+
-            '\n\n💳 ¿Me pasás tu *alias* para poder hacerte la transferencia? 🙌\n¡Muchas gracias! 😊';
+            (manualEventCoupon?'\n\n🎟️ Cupón: '+appliedCoupon.code+' ('+appliedCoupon.percent+'% OFF)'+(amount===0?'\n¿Coordinamos la entrega de las fotos digitales sin cargo?':'\n¿Me pasás tu alias para abonar el importe indicado?'):'\n\n💳 ¿Me pasás tu *alias* para poder hacerte la transferencia? 🙌')+'\n¡Muchas gracias! 😊';
         return 'https://wa.me/'+SELLER_PHONE+'?text='+encodeURIComponent(message);
     };
     // Abrir el chat sin esperar a Firebase ni Apps Script; el mismo ID evita pedidos duplicados.
@@ -8837,7 +8838,7 @@ En breve te las preparo y te las envío por acá 😊
         const id=previous&&previous.id?previous.id:newOrderCode();
         const now=previous&&previous.date?previous.date:new Date().toISOString();
         const whatsappUrl=otherPaymentWhatsappUrl(null,id);
-        const order=previous||{id,date:now,kind:'photos',total:checkoutTotal,subtotal:regular,
+        const order=previous||{id,date:now,kind:'photos',total:checkoutTotal,subtotal:regular,coupon:appliedCoupon?{code:appliedCoupon.code,percent:appliedCoupon.percent}:null,discount:effectiveDiscountPercent,
             customerName:checkoutBuyerName||'',phone:checkoutBuyerPhone||'',
             albumName:[...new Set(selectedPhotos.map(p=>p.albumName).filter(Boolean))].join(' · '),
             channel:'whatsapp',paymentProvider:'whatsapp',paymentStatus:'pending',
