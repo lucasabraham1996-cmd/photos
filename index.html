@@ -4897,7 +4897,8 @@ function normalizeAlbums(data) {
         // Escuelita y Participando son la misma categoría visual, pero los IDs antiguos se conservan.
         const subAlbumName = /^(escuelita|participando)$/i.test(originalSubAlbumName) ? 'Escuelita' : originalSubAlbumName;
         const rawRows = sheet.rows || sheet.photos || sheet.data || [];
-        const teamEntries = resolveAlbumTeams(sheet, rawRows, albumBaseName);
+        const eventSheet = /^Evento\s*\|\s*/i.test(albumBaseName);
+        const teamEntries = eventSheet ? [] : resolveAlbumTeams(sheet, rawRows, albumBaseName);
         const teamColors = teamEntries.map(t => t.color).filter(Boolean);
         const teamLogo = (teamEntries[0] && teamEntries[0].logo) || '';
         const teamNames = teamEntries.map(t => t.name || '').slice(0, 2);
@@ -4906,7 +4907,8 @@ function normalizeAlbums(data) {
         const publishedTs = parseAlbumDate(sheet.publishedAt || sheet.published_at || '') || 0;
         const dateKey = dateTs ? String(dateTs) : 'sin_fecha';
         const albumId = `${norm(albumBaseName) || `album_${idx + 1}`}_${dateKey}`;
-        const albumName = albumBaseName;
+        const isEvent = /^Evento\s*\|\s*/i.test(albumBaseName);
+        const albumName = isEvent ? albumBaseName.replace(/^Evento\s*\|\s*/i,'').trim() : albumBaseName;
         const subAlbumId = `${albumId}_${norm(originalSubAlbumName) || 'general'}`;
         const archived = Boolean(sheet.hidden || sheet.isHidden || sheet.archived || sheet.oculto || sheet.hiddenByUser ||
             yes(pick(metaRow, ["archivado", "archived", "oculto", "hidden", "hoja oculta", "sheet hidden"])));
@@ -4953,11 +4955,11 @@ function normalizeAlbums(data) {
         const coverPhoto = explicitCoverPhoto || photos[0] || null;
         const coverPriority = (explicitCoverPhoto ? 100 : 0) + (norm(subAlbumName).includes('primera') || norm(sheetName).includes('primera') ? 2 : 0);
         const metaPriority = norm(subAlbumName).includes('primera') || norm(sheetName).includes('primera') ? 2 : ((teamEntries || []).some(t => String((t && t.name) || '').trim() || String((t && t.logo) || '').trim() || String((t && t.color) || '').trim()) ? 1 : 0);
-        return { id: albumId, name: albumName, sourceName: sheetName, subAlbumName: subAlbumName || 'Galería', subAlbumId, photos, cover: coverPhoto ? coverPhoto.url : "", coverPriority, fullPrice, dateTs, publishedTs, dateLabel: formatAlbumDate(dateTs), archived, teamColors, teamLogo, teamNames, teamEntries, metaPriority };
+        return { id: albumId, name: albumName, isEvent, sourceName: sheetName, subAlbumName: subAlbumName || 'Galería', subAlbumId, photos, cover: coverPhoto ? coverPhoto.url : "", coverPriority, fullPrice, dateTs, publishedTs, dateLabel: formatAlbumDate(dateTs), archived, teamColors, teamLogo, teamNames, teamEntries, metaPriority };
     }).filter(a => a.photos.length > 0);
     const map = new Map();
     parsed.forEach(item => {
-        const current = map.get(item.id) || { id: item.id, name: item.name, photos: [], cover: "", coverPriority: -1, fullPrice: item.fullPrice, dateTs: item.dateTs || 0, publishedTs: item.publishedTs || 0, dateLabel: item.dateLabel || "", archived: false, subalbums: [], teamColors: item.teamColors, teamLogo: item.teamLogo, teamNames: item.teamNames, teamEntries: item.teamEntries, metaPriority: item.metaPriority || 0 };
+        const current = map.get(item.id) || { id: item.id, name: item.name, isEvent: item.isEvent, photos: [], cover: "", coverPriority: -1, fullPrice: item.fullPrice, dateTs: item.dateTs || 0, publishedTs: item.publishedTs || 0, dateLabel: item.dateLabel || "", archived: false, subalbums: [], teamColors: item.teamColors, teamLogo: item.teamLogo, teamNames: item.teamNames, teamEntries: item.teamEntries, metaPriority: item.metaPriority || 0 };
         current.photos = [...current.photos, ...item.photos];
         if ((item.coverPriority ?? 0) > (current.coverPriority ?? -1) || !current.cover) {
             current.cover = item.cover || current.cover;
@@ -5001,7 +5003,7 @@ function groupNearbyCategoryAlbumsForDisplay(albums) {
         const dateTs = Number(album && album.dateTs) || 0;
         const categoryKeys = ((album && album.subalbums) || []).map(sa => norm(sa.name)).filter(Boolean);
         const matchKey = norm(album && album.name);
-        const existing = dateTs && categoryKeys.length && groups.find(group =>
+        const existing = !album.isEvent && dateTs && categoryKeys.length && groups.find(group =>
             group.matchKey === matchKey &&
             group.archived === Boolean(album.archived) &&
             group.minDate > 0 &&
@@ -5614,6 +5616,7 @@ function matchPickerCategory(album) {
     return items.slice(0, 3).join(' · ') + (items.length > 3 ? ` +${items.length - 3}` : '');
 }
 function matchPickerSides(album) {
+    if (album && album.isEvent) return {home:{name:'',logo:'',color:''},away:{name:'',logo:'',color:''}};
     let home = albumTeamSide(album, 0, true);
     let away = albumTeamSide(album, 1, true);
     if (!away.name) {
@@ -5719,11 +5722,25 @@ function matchPickerTeamFilterKey(side) {
     return canonicalAppTeamKey(name) || norm(name);
 }
 
+function EventAlbumScene({album,compact=false}) {
+    return React.createElement('div',{className:'w-full rounded-xl flex flex-col items-center justify-center text-center p-3',style:{minHeight:compact?'90px':'115px',background:'linear-gradient(135deg,#10263b,#164e63,#0b1220)',color:'#fff'}},
+        React.createElement('i',{className:'fas fa-camera text-sky-200 text-2xl mb-2','aria-hidden':true}),
+        React.createElement('strong',{className:'text-xs uppercase tracking-widest text-sky-200'},'Evento'),
+        React.createElement('span',{className:'font-bold text-sm mt-1'},album.name));
+}
+function EventAlbumHeader({album,subalbum,photoCount,onOpenStories}) {
+    return React.createElement('section',{className:'rounded-3xl border border-sky-400/25 p-5 sm:p-7 mb-4 text-center',style:{background:'linear-gradient(135deg,#10263b,#164e63,#0b1220)'},'aria-label':'Evento: '+album.name},
+        React.createElement('div',{className:'text-sky-200 text-xs font-bold uppercase tracking-widest mb-2'},React.createElement('i',{className:'fas fa-camera mr-2'}),'Actos y eventos'),
+        React.createElement('h1',{className:'text-white text-xl sm:text-3xl font-black'},album.name),
+        React.createElement('p',{className:'text-sky-100 text-sm mt-2'},[(subalbum&&subalbum.name)||((album.subalbums||[]).length===1?album.subalbums[0].name:''),album.dateLabel,photoCount+' fotos'].filter(Boolean).join(' · ')),
+        photoCount>0&&React.createElement('button',{type:'button',className:'mt-4 rounded-full px-5 py-2 bg-white/15 text-white font-bold',onClick:onOpenStories},'Ver historias'));
+}
 function MatchPickerModal({ albums, onClose, onSelect }) {
     const [query, setQuery] = useState('');
     const [visibleCount, setVisibleCount] = useState(10);
     const [selectedCategory, setSelectedCategory] = useState('todas');
     const [selectedTeam, setSelectedTeam] = useState('todos');
+    const [galleryType, setGalleryType] = useState('todas');
     const [teamFilterOpen, setTeamFilterOpen] = useState(false);
     const [categoryFilterOpen, setCategoryFilterOpen] = useState(false);
 
@@ -5782,12 +5799,13 @@ function MatchPickerModal({ albums, onClose, onSelect }) {
             ].filter(Boolean).join(' ')).includes(q);
             const matchesCategory = selectedCategory === 'todas' || categories.some(cat => norm(cat) === norm(selectedCategory));
             const teamKeys = [matchPickerTeamFilterKey(sides.home), matchPickerTeamFilterKey(sides.away)];
-            const matchesTeam = selectedTeam === 'todos' || teamKeys.includes(selectedTeam);
-            return matchesQuery && matchesCategory && matchesTeam;
+            const matchesTeam = selectedTeam === 'todos' || (!album.isEvent && teamKeys.includes(selectedTeam));
+            const matchesType = galleryType === 'todas' || (galleryType === 'eventos' ? album.isEvent : !album.isEvent);
+            return matchesQuery && matchesCategory && matchesTeam && matchesType;
         });
-    }, [albums, query, selectedCategory, selectedTeam]);
+    }, [albums, query, selectedCategory, selectedTeam, galleryType]);
 
-    useEffect(() => { setVisibleCount(10); }, [query, selectedCategory, selectedTeam]);
+    useEffect(() => { setVisibleCount(10); }, [query, selectedCategory, selectedTeam, galleryType]);
 
     const visibleAlbums = filtered.slice(0, visibleCount);
     const hasMoreMatches = filtered.length > visibleCount;
@@ -5835,17 +5853,19 @@ function MatchPickerModal({ albums, onClose, onSelect }) {
         React.createElement('div', { className: 'match-picker-shell la-premier-picker-shell' },
             React.createElement('button',{
                 type:'button', className:'la-picker-close-inline',onClick:onClose,
-                'aria-label':'Cerrar selector de partidos'
+                'aria-label':'Cerrar selector de galerías'
             },React.createElement('i',{className:'fas fa-xmark','aria-hidden':true}),' Cerrar'),
             React.createElement('div', { className: 'match-picker-head' },
-                React.createElement('span', { className: 'match-picker-kicker' }, React.createElement('i', { className: 'fas fa-bolt' }), 'Selector de partidos'),
-                React.createElement('h2', { className: 'match-picker-title' }, 'Elegí el partido'),
-                React.createElement('p', { className: 'match-picker-subtitle' }, 'Buscá o filtrá y entrá directamente a las fotos del cruce que quieras.')),
+                React.createElement('span', { className: 'match-picker-kicker' }, React.createElement('i', { className: 'fas fa-bolt' }), 'Selector de galerías'),
+                React.createElement('h2', { className: 'match-picker-title' }, 'Elegí una galería'),
+                React.createElement('p', { className: 'match-picker-subtitle' }, 'Buscá partidos, actos o eventos y entrá directamente a sus fotos.')),
 
             React.createElement('div', { className: 'match-picker-search-wrap' },
                 React.createElement('i', { className: 'fas fa-magnifying-glass match-picker-search-icon' }),
-                React.createElement('input', { value: query, onChange: e => setQuery(e.target.value), className: 'match-picker-search', placeholder: 'Buscar por equipo...', autoFocus: true })),
+                React.createElement('input', { value: query, onChange: e => setQuery(e.target.value), className: 'match-picker-search', placeholder: 'Buscar por equipo o evento...', autoFocus: true })),
 
+            React.createElement('div',{className:'flex flex-wrap gap-2 mb-3','aria-label':'Tipo de galería'},
+                [['todas','Todas'],['partidos','Partidos'],['eventos','Actos y eventos']].map(([key,label])=>React.createElement('button',{key,type:'button','aria-pressed':galleryType===key,className:'rounded-full px-4 py-2 text-xs font-bold border '+(galleryType===key?'bg-sky-400 text-black border-sky-300':'bg-neutral-900 text-white border-neutral-700'),onClick:()=>{setGalleryType(key);setSelectedCategory('todas');setSelectedTeam('todos');setTeamFilterOpen(false);setCategoryFilterOpen(false);}},label))),
             React.createElement('div', { className: 'match-picker-filter-bar' },
                 React.createElement('button', {
                     type: 'button',
@@ -5918,10 +5938,10 @@ function MatchPickerModal({ albums, onClose, onSelect }) {
                         'aria-label':'Abrir '+(album.name||home.name+' contra '+away.name)
                     },
                         React.createElement('span',{className:'la-picker-duel-frame'},
-                            renderVersusScene(home,away,{compact:false})),
+                            album.isEvent?React.createElement(EventAlbumScene,{album}):renderVersusScene(home,away,{compact:false})),
                         React.createElement('span',{className:'la-picker-card-info'},
                             React.createElement('span',{className:'la-picker-card-name'},
-                                (home.name||'Local')+' vs '+(away.name||'Visitante')),
+                                album.isEvent?album.name:(home.name||'Local')+' vs '+(away.name||'Visitante')),
                             React.createElement('span',{className:'la-picker-card-tags'},
                                 matchPickerDateLabel(album)?React.createElement('span',{className:'la-picker-card-tag'},matchPickerDateLabel(album)):null,
                                 React.createElement('span',{className:'la-picker-card-tag'},category),
@@ -5930,11 +5950,11 @@ function MatchPickerModal({ albums, onClose, onSelect }) {
                                 albumDirectDiscountInfo(album)?React.createElement('span',{className:'la-picker-card-tag la-picker-off'},
                                     albumDirectDiscountInfo(album).percent+'% OFF'):null)));
 
-                }) : React.createElement('div', { className: 'match-picker-empty' }, React.createElement('i', { className: 'fas fa-magnifying-glass mb-2' }), React.createElement('div', null, 'No encontré partidos con esos filtros.'))),
+                }) : React.createElement('div', { className: 'match-picker-empty' }, React.createElement('i', { className: 'fas fa-magnifying-glass mb-2' }), React.createElement('div', null, 'No encontré galerías con esos filtros.'))),
 
             hasMoreMatches ? React.createElement('div', { className: 'match-picker-more-wrap' },
                 React.createElement('button', { type: 'button', className: 'match-picker-more-btn', onClick: () => setVisibleCount(v => v + 10) }, React.createElement('span', null, 'Ver más'), React.createElement('i', { className: 'fas fa-chevron-down' }))) : null,
-            React.createElement('div', { className: 'match-picker-count' }, `${visibleAlbums.length} de ${filtered.length} ${filtered.length === 1 ? 'partido' : 'partidos'}`)));
+            React.createElement('div', { className: 'match-picker-count' }, `${visibleAlbums.length} de ${filtered.length} ${filtered.length === 1 ? 'galería' : 'galerías'}`)));
 }
 
 
@@ -6053,6 +6073,7 @@ function LaGalleryCoverCrests({album,compact=false}) {
     const home=sides.home,away=sides.away;
     const left=useLaCrestTeamPalette(home,'home');
     const right=useLaCrestTeamPalette(away,'away');
+    if(album&&album.isEvent)return React.createElement('span',{className:'inline-flex items-center gap-2 bg-black/70 text-white border border-white/25 rounded-full px-3 py-2 font-bold text-xs'},React.createElement('i',{className:'fas fa-camera text-sky-200'}),'Evento');
     const renderOne=(team,palette)=>{
         const name=String((team&&team.name)||'Equipo').trim();
         const logo=String((team&&(team.appLogo||team.logo))||findAppTeamLogo(name)||'').trim();
@@ -7194,14 +7215,14 @@ ${clone.outerHTML}`;
     // Sugerencias reales: otro álbum, mismo rival específico o misma categoría.
     // No se considera All Boys como coincidencia de rival porque aparece en numerosas galerías.
     const relatedMatchAlbums=useMemo(()=>{
-        if(!currentAlbum)return [];
+        if(!currentAlbum||currentAlbum.isEvent)return [];
         const currentSides=matchPickerSides(currentAlbum);
         const names=[currentSides.home.name,currentSides.away.name].map(v=>matchPickerTeamFilterKey({name:v})).filter(Boolean);
         const special=names.filter(v=>v!=='all_boys' && v!=='allboys');
         const activeCategory=norm(canonicalMatchPickerCategory(currentSubAlbum&&currentSubAlbum.name||''));
         const available=normalizedMatchPickerCategories(currentAlbum).map(v=>norm(v)).filter(Boolean);
         const categoryKeys=activeCategory&&activeCategory!=='galeria'?[activeCategory]:available.filter(v=>v!=='galeria');
-        return displayAlbums.filter(a=>a&&a.id!==currentAlbum.id).map(a=>{
+        return displayAlbums.filter(a=>a&&!a.isEvent&&a.id!==currentAlbum.id).map(a=>{
             const sides=matchPickerSides(a);
             const otherNames=[sides.home.name,sides.away.name].map(v=>matchPickerTeamFilterKey({name:v})).filter(Boolean);
             const sameRival=special.some(v=>otherNames.includes(v));
@@ -7945,7 +7966,7 @@ ${clone.outerHTML}`;
                     React.createElement(LaAlbumCoverGradient,{album:a}),
                     React.createElement("div", { className:"absolute inset-0 bg-gradient-to-t from-black via-black/38 to-transparent z-[2]" }),
                     React.createElement("div", { className:"modern-album-corner-fade" }),
-                    React.createElement("div", { className:"team-album-reveal" }, renderVersusScene(matchPickerSides(a).home,matchPickerSides(a).away,{compact:true})),
+                    React.createElement("div", { className:"team-album-reveal" }, a.isEvent?React.createElement(EventAlbumScene,{album:a,compact:true}):renderVersusScene(matchPickerSides(a).home,matchPickerSides(a).away,{compact:true})),
                     React.createElement("div", { className:"absolute top-12 right-2 sm:right-3 z-[5] pointer-events-none" },renderGalleryCoverCrests(a,true)),
                     React.createElement("div", { className:"absolute top-2 left-2 sm:top-3 sm:left-3 z-[3] bg-black/55 backdrop-blur-md border border-white/15 px-2.5 py-1.5 rounded-full text-[9px] sm:text-[10px] text-white album-date-chip shadow-lg" },
                         React.createElement("i", { className:"fas fa-calendar-days mr-1 text-sky-300" }), a.dateLabel || "Sin fecha"),
@@ -9608,7 +9629,7 @@ En breve te las preparo y te las envío por acá 😊
                     React.createElement("div",{className:"flex flex-wrap gap-2 items-start justify-between mb-4"},
                         React.createElement("div",null,
                             React.createElement("h2",{className:"text-xl font-black text-white"},"Armar pedido con fotos"),
-                            React.createElement("p",{className:"text-sm text-neutral-300 mt-1"},"Elegí el partido y la categoría, pegá una lista de números y generá el pedido. También podés elegir fotos tocando las miniaturas.")),
+                            React.createElement("p",{className:"text-sm text-neutral-300 mt-1"},"Elegí una galería y la categoría, pegá una lista de números y generá el pedido. También podés elegir fotos tocando las miniaturas.")),
                         React.createElement("button",{type:"button",onClick:resetAdminGeneratorSelection,
                             className:"px-4 py-2 rounded-xl bg-neutral-800 text-neutral-200 text-xs font-bold"},"Limpiar selección")),
                     React.createElement("div",{className:"grid gap-3 sm:grid-cols-2"},
@@ -10174,6 +10195,10 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                 React.createElement("div", { className: "flex flex-col sm:flex-row gap-2 mt-4" },
                     React.createElement("button", { onClick: () => setBannerSettings({ visible: false, items: [] }), className: "bg-neutral-800 px-4 py-3 rounded-xl font-bold" }, "Ocultar y borrar banners"),
                     React.createElement("button", { onClick: () => setBannerSettings(bs => ({ ...bs, items: [...(bs.items || []), { src: '', title: 'Nuevo banner', text: 'Descripción del banner', msg: 'Hola Lucas! Quiero consultar por este servicio.' }] })), className: "bg-indigo-600 px-4 py-3 rounded-xl font-bold" }, "Agregar banner"))),
+            admin&&React.createElement('section',{hidden:adminPanelTab!=='galerias',className:'rounded-2xl border border-sky-400/30 bg-sky-500/10 p-5 mb-6'},
+                React.createElement('h3',{className:'font-black text-sky-200'},'Actos y eventos · Hojas de cálculo'),
+                React.createElement('p',{className:'text-sm text-neutral-300 my-2'},'Abrí la planilla y duplicá una hoja vacía. Nombrala Evento | Nombre del evento: Turno o categoría. Cargá las fotos en B/C a partir de la fila 4, la fecha en F2 y el precio del álbum en E2. No se requieren dos equipos.'),
+                React.createElement('a',{href:'https://docs.google.com/spreadsheets/d/1peZ5Mf2T_3H1n9UOts7H2u9XQ_osMOgT3mg1Ax7VBaE/edit#gid=2026120301',target:'_blank',rel:'noopener noreferrer',className:'inline-flex rounded-xl px-4 py-3 bg-sky-400 text-black font-black'},'Abrir hoja del acto / crear otro evento')),
             admin&&window.LAPhotoOps&&React.createElement('div',{hidden:adminPanelTab!=='galerias'},
                  React.createElement(window.LAPhotoOps.Publisher,{
                     albums:displayAlbums,sides:matchPickerSides,
@@ -10499,7 +10524,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         React.createElement('i',{className:'fas fa-receipt'}),' Mis compras')),
                 !currentAlbum && React.createElement("div", { className:"home-quick-actions" },
                     React.createElement("button", { onClick:() => setBookingOpen(true), className:"booking-btn home-price-btn px-5 py-4 rounded-2xl font-black" }, React.createElement("i", { className:"fas fa-tags mr-2" }), "Consultar precios"),
-                    React.createElement("button", { onClick:() => setMatchPickerOpen(true), className:"match-picker-open-btn" }, React.createElement("i", { className:"fas fa-futbol" }), React.createElement("span", null, "Seleccionar partido"))),
+                    React.createElement("button", { onClick:() => setMatchPickerOpen(true), className:"match-picker-open-btn" }, React.createElement("i", { className:"fas fa-futbol" }), React.createElement("span", null, "Seleccionar galería"))),
                 !currentAlbum && activeAlbums.length > 0 && React.createElement(MainHeaderBanners, { bannerSettings: bannerSettings })),
             React.createElement("div", { className: "mb-3 sm:mb-5" },
                     React.createElement("button", { onClick: () => setIntroOpen(true), className: "purchase-help-btn purchase-help-btn-single" },
@@ -10514,7 +10539,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         React.createElement("span", { className: "text-[11px] font-semibold text-white uppercase tracking-widest" }, "Novedades")),
                     React.createElement("button", { type:"button", onClick:() => setMatchPickerOpen(true), className:"home-gallery-tab-btn" },
                         React.createElement("i", { className:"fas fa-futbol text-xs" }),
-                        React.createElement("span", null, "Todos los partidos"))),
+                        React.createElement("span", null, "Todas las galerías"))),
                 React.createElement("div", { className: "grid md:grid-cols-[1fr,auto] gap-3 mb-4 relative z-40 la-desktop-home-search" },
                     React.createElement("div", { className: "relative" },
                         React.createElement("i", { className: "fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-sky-300 text-sm pointer-events-none" }),
@@ -10560,12 +10585,12 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         React.createElement("span", { className:"hg-icon" }, React.createElement("i", { className:"fas fa-layer-group" })),
                         React.createElement("span", { className:"flex-1 min-w-0" },
                             React.createElement("b", null, `${hiddenHomeAlbumCount} galería${hiddenHomeAlbumCount === 1 ? '' : 's'} anterior${hiddenHomeAlbumCount === 1 ? '' : 'es'}`),
-                            React.createElement("small", null, "Para mantener la portada limpia, las anteriores están disponibles desde el selector de partidos.")),
-                        React.createElement("span", { className:"hg-go" }, React.createElement("span", null, "Seleccionar partido"), React.createElement("i", { className:"fas fa-chevron-right" }))),
+                            React.createElement("small", null, "Para mantener la portada limpia, las anteriores están disponibles desde el selector de galerías.")),
+                        React.createElement("span", { className:"hg-go" }, React.createElement("span", null, "Seleccionar galería"), React.createElement("i", { className:"fas fa-chevron-right" }))),
                     norm(albumSearch) && homeSearchAlbums.length === 0 && React.createElement("div", { className:"text-center py-10 rounded-3xl border border-neutral-800 bg-neutral-950/50" },
                         React.createElement("i", { className:"fas fa-magnifying-glass text-neutral-600 text-2xl mb-3" }),
                         React.createElement("p", { className:"text-neutral-300 font-bold" }, "Sin resultados"),
-                        React.createElement("button", { type:"button", onClick:()=>setMatchPickerOpen(true), className:"mt-4 bg-sky-500 text-black px-4 py-2.5 rounded-xl font-black text-sm" }, "Abrir selector de partidos")),
+                        React.createElement("button", { type:"button", onClick:()=>setMatchPickerOpen(true), className:"mt-4 bg-sky-500 text-black px-4 py-2.5 rounded-xl font-black text-sm" }, "Abrir selector de galerías")),
                     activeAlbums.length > 0 && React.createElement(MissingPhotosBanner, null)),
                 React.createElement("div", { className: "mt-8 sm:mt-10 mb-24 rounded-3xl border border-sky-400/25 bg-gradient-to-br from-neutral-950 via-neutral-900 to-black p-5 sm:p-6 text-center shadow-[0_18px_48px_rgba(0,0,0,.30)]" },
                     React.createElement("div", { className: "w-12 h-12 mx-auto rounded-2xl bg-sky-500/12 border border-sky-400/25 flex items-center justify-center text-sky-300 mb-3" },
@@ -10578,7 +10603,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                 React.createElement("button", { onClick: () => { location.hash = "#/galeria"; setActiveAlbum(null); }, className: "inline-flex items-center gap-2 bg-neutral-900/90 border border-neutral-800 hover:border-neutral-700 px-4 py-2.5 rounded-full mb-4 text-sm font-semibold shadow-[0_8px_22px_rgba(0,0,0,.2)]" },
                     React.createElement("i", { className: "fas fa-arrow-left text-xs" }),
                     "Volver"),
-                React.createElement(PremierAlbumMatchHeader, {
+                React.createElement(currentAlbum.isEvent?EventAlbumHeader:PremierAlbumMatchHeader, {
                     album:currentAlbum, subalbum:currentSubAlbum,
                     home:matchPickerSides(currentAlbum).home,
                     away:matchPickerSides(currentAlbum).away,
