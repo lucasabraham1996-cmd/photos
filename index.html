@@ -23,7 +23,7 @@
     }
   })();
   </script>
-  <script src="/short-links.js?v=events-3"></script>
+  <script src="/short-links.js?v=events-20261203"></script>
   <script>
   (() => {
     // Acceso admin unificado: misma pantalla y misma lógica en PC, iPhone y Android.
@@ -6824,7 +6824,7 @@ function App() {
         // En escritorio se mantiene el comportamiento de hover y clic directo.
         const isCover=Boolean(event&&event.currentTarget&&event.currentTarget.querySelector('.modern-album-card'));
         const isTouch=Boolean(window.matchMedia&&window.matchMedia('(max-width: 768px), (hover: none), (pointer: coarse)').matches);
-        if(isCover&&isTouch&&mobileRevealedAlbumId!==album.id){
+        if(!album.isEvent&&isCover&&isTouch&&mobileRevealedAlbumId!==album.id){
             setMobileRevealedAlbumId(album.id);
             return;
         }
@@ -7149,6 +7149,7 @@ ${clone.outerHTML}`;
     const activeAlbums = useMemo(() => displayAlbums.filter(a => !a.archived), [displayAlbums]);
     const archivedAlbums = useMemo(() => displayAlbums.filter(a => a.archived), [displayAlbums]);
     const newestAlbum = activeAlbums[0] || null;
+    const publishedEventAlbums = activeAlbums.filter(a=>a.isEvent);
     const newAlbums = useMemo(() => activeAlbums.filter(isAlbumNew), [activeAlbums]);
     const recentHomeAlbums = useMemo(() => activeAlbums.filter(a => {
         const age = albumAgeDays(a);
@@ -10586,6 +10587,12 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         React.createElement("div", null,
                             React.createElement("b", null, "Actualizando galería"),
                             React.createElement("p", { className: "text-[11px] opacity-80 leading-tight" }, "La portada ya está disponible mientras buscamos novedades."))),
+                    !norm(albumSearch) && publishedEventAlbums.length > 0 && React.createElement('section',{className:'mb-5 rounded-3xl border border-sky-400/30 bg-neutral-900 p-4', 'aria-label':'Actos y eventos'},
+                        React.createElement('h2',{className:'text-white text-lg font-black mb-3'},React.createElement('i',{className:'fas fa-camera text-sky-300 mr-2'}),'Actos y eventos'),
+                        publishedEventAlbums.map(a=>React.createElement('button',{key:a.id,type:'button',onClick:()=>handleAlbumCardTap(null,a),className:'w-full flex items-center gap-4 text-left bg-black/35 rounded-2xl p-3 mb-2 border border-white/10'},
+                            React.createElement('div',{className:'shrink-0'},React.createElement(EventSchoolLogo,{album:a,size:55})),
+                            React.createElement('div',{className:'flex-1 min-w-0'},React.createElement('strong',{className:'block text-white text-sm font-black'},a.name),React.createElement('span',{className:'block text-sky-200 text-xs mt-1'},[a.eventShift,(a.photos||[]).length+' fotos'].filter(Boolean).join(' · '))),
+                            React.createElement('i',{className:'fas fa-chevron-right text-sky-300'})))),
                     !norm(albumSearch) && newestAlbum && renderNewestGalleryHero(),
                     !norm(albumSearch) && activeAlbums.some(a=>a.isEvent) && React.createElement("section",{className:"mt-5 mb-5"},React.createElement("h2",{className:"text-xl font-black mb-3"},"Actos y eventos"),React.createElement("div",{className:"home-gallery-grid"},activeAlbums.filter(a=>a.isEvent).map(renderHomeAlbumCard))),
                     !norm(albumSearch) && mobilePopular.albums.length>0 && React.createElement('section',{className:'la-mobile-popular','aria-label':'Álbumes más vistos'},
