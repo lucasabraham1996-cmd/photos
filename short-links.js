@@ -35,6 +35,7 @@
     return code.toUpperCase().padEnd(3,'X').slice(0,3);
   }
   function matchCode(name, album) {
+    if(album&&album.isEvent&&token(name).includes('aeronauticaargentina')&&token(album.eventShift)==='turnotarde')return 'EAFAAC';
     let title=String(name||'').split(':')[0].trim();
     if(album&&album.isEvent){
       const source=String((album.subalbums||[])[0]?.sourceName||'');
