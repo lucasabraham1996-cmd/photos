@@ -2659,6 +2659,9 @@ const SELLER_PHONE = "5493515580770";
 const MP_ALIAS = "lucasabraham.mp";
 const MP_LOGO = "./assets/mercadopago-mark.svg";
 const PHOTO_APP_UNIT_PRICE = 2000;
+const SCHOOL_EVENT_UNIT_PRICE = 1000;
+function isSchoolEventAlbumId(id){return String(id||'')==='evento_acto_de_fin_de_ano_aeronautica_argentina_de_cordoba_turno_tarde';}
+function photoUnitPriceForAlbum(id){return isSchoolEventAlbumId(id)?SCHOOL_EVENT_UNIT_PRICE:PHOTO_APP_UNIT_PRICE;}
 const DEFAULT_FULL_ALBUM_PRICE = 60000;
 const LEGACY_ADMIN_PIN = "160218";
 const LS_ADMIN_PASSKEY_KEY = "la_admin_passkey_id_v2";
@@ -3628,10 +3631,10 @@ function readAlbumCache() {
         if (!Array.isArray(raw)) return [];
         return raw.map(album => ({
             ...album,
-            photos: Array.isArray(album.photos) ? album.photos.map(photo => ({ ...photo, price: photo.free ? 0 : PHOTO_APP_UNIT_PRICE })) : [],
+            photos: Array.isArray(album.photos) ? album.photos.map(photo => ({ ...photo, price: photo.free ? 0 : photoUnitPriceForAlbum(photo.albumId||album.id) })) : [],
             subalbums: Array.isArray(album.subalbums) ? album.subalbums.map(subalbum => ({
                 ...subalbum,
-                photos: Array.isArray(subalbum.photos) ? subalbum.photos.map(photo => ({ ...photo, price: photo.free ? 0 : PHOTO_APP_UNIT_PRICE })) : []
+                photos: Array.isArray(subalbum.photos) ? subalbum.photos.map(photo => ({ ...photo, price: photo.free ? 0 : photoUnitPriceForAlbum(photo.albumId||album.id) })) : []
             })) : []
         }));
     }
@@ -4957,7 +4960,7 @@ function normalizeAlbums(data) {
                 rawUrl,
                 fullUrl,
                 driveLink: rawUrl,
-                price: yes(pick(row, ["foto gratuita", "gratuita", "gratis", "free"])) ? 0 : PHOTO_APP_UNIT_PRICE,
+                price: yes(pick(row, ["foto gratuita", "gratuita", "gratis", "free"])) ? 0 : photoUnitPriceForAlbum(albumId),
                 free: yes(pick(row, ["foto gratuita", "gratuita", "gratis", "free"])),
                 promotions: promoEntries.filter(p=>!p.direct),
                 directDiscountPercent: Math.max(0,...promoEntries.filter(p=>p.direct).map(p=>p.percent)),
@@ -7808,6 +7811,8 @@ ${clone.outerHTML}`;
     const printSurcharge = checkoutPrint ? printSelectedPhotos.length * PRINT_SURCHARGE_PER_PHOTO : 0;
     const checkoutTotal = checkoutDigitalTotal + printSurcharge;
     const manualEventCoupon=Boolean(appliedCoupon&&appliedCoupon.sheetOnly&&['CONOCIDOSAERO','FAMILIAAERO'].includes(appliedCoupon.code));
+    // El Worker actual cobra $2000 por foto; no enviar un pedido escolar de $1000 al cobro automático.
+    const manualEventPricing=selectedPhotos.some(p=>isSchoolEventAlbumId(p.albumId));
     const couponSavings = total - checkoutDigitalTotal;
     const savings = regular - checkoutDigitalTotal;
     const effectiveDiscountPercent = regular > 0 ? Math.round((1 - (checkoutDigitalTotal / regular)) * 100) : 0;
@@ -8705,7 +8710,7 @@ En breve te las preparo y te las envío por acá 😊
         JSON.stringify({selection:mpSelectionForCart(),expected_total:checkoutTotal,mode:MP_TRIAL_ENABLED?'test':mpPaymentConfig.mode}));
     const mpResumeWithoutCart=Boolean(MP_PAYMENT_VISIBLE&&mpTrialPurchase&&!mpTrialPurchase.paid&&mpTrialPurchase.ready&&!selectedPhotos.length);
     const payWithMercadoPago=()=>{
-        if(mpTrialBusy||manualEventCoupon||checkoutTotal===0)return;
+        if(mpTrialBusy||manualEventPricing||manualEventCoupon||checkoutTotal===0)return;
         if(!mpResumeWithoutCart && !validateCheckoutBuyer())return;
         if(mpResumeWithoutCart){
             try{openMpCheckout(mpTrialPurchase);}catch(err){setMpTrialMessage(String(err&&err.message||err));}
@@ -8714,7 +8719,7 @@ En breve te las preparo y te las envío por acá 😊
         return beginMpTrial(true);
     };
     const beginMpTrial=(openCheckout=false)=>{
-        if(!selectedPhotos.length||!MP_PAYMENT_VISIBLE)return;
+        if(!selectedPhotos.length||!MP_PAYMENT_VISIBLE||manualEventPricing)return;
         if(checkoutPrint&&!printSelectedPhotos.length){
             setMpTrialMessage('Elegí las fotos para imprimir o desactivá la impresión.');
             return;
@@ -11110,7 +11115,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                 !mpReceiptView&&React.createElement("section", { className:"checkout-payment-options",id:"checkout-mercadopago","aria-label":"Cómo querés pagar" },
                     React.createElement("p",{className:"payment-options-label"},"Elegí cómo pagar"),
                     React.createElement("button", {type:"button",onClick:payWithMercadoPago,
-                        disabled:manualEventCoupon||checkoutTotal===0||!checkoutBuyerComplete||!MP_PAYMENT_VISIBLE||mpTrialBusy||mpCurrentCartPaid||(!selectedPhotos.length&&!mpResumeWithoutCart),
+                        disabled:manualEventPricing||manualEventCoupon||checkoutTotal===0||!checkoutBuyerComplete||!MP_PAYMENT_VISIBLE||mpTrialBusy||mpCurrentCartPaid||(!selectedPhotos.length&&!mpResumeWithoutCart),
                         className:"mp-pay-button","aria-busy":mpTrialBusy},
                         React.createElement("img",{src:MP_LOGO,alt:"","aria-hidden":true}),
                         React.createElement("span",null,
@@ -11119,7 +11124,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                                 checkoutTotal))),
                         React.createElement("i",{className:"fas fa-arrow-right","aria-hidden":true})),
                     React.createElement("p",{className:"mp-payment-hint",role:"status"},
-                        manualEventCoupon?'Cupón del evento: coordiná la entrega o el pago por WhatsApp.':!MP_PAYMENT_VISIBLE?(mpPaymentConfig.loading?"Comprobando disponibilidad de Mercado Pago…":"Mercado Pago no está disponible ahora. Podés consultar por WhatsApp."):
+                        manualEventCoupon?'Cupón del evento: coordiná la entrega o el pago por WhatsApp.':manualEventPricing?'Las fotos del acto tienen un precio especial de $1.000. Coordiná el pago por WhatsApp.':!MP_PAYMENT_VISIBLE?(mpPaymentConfig.loading?"Comprobando disponibilidad de Mercado Pago…":"Mercado Pago no está disponible ahora. Podés consultar por WhatsApp."):
                         MP_TRIAL_ENABLED?"Compra ficticia con la cuenta de prueba.":"Pago seguro. Tus fotos se habilitan al aprobarse el pago."),
                     React.createElement("button",{type:"button",onClick:startOtherPaymentWhatsapp,disabled:!checkoutBuyerComplete||transferWhatsappBusy||!selectedPhotos.length,className:"other-payment-button"},
                         React.createElement("i",{className:"fab fa-whatsapp","aria-hidden":true}),
@@ -11152,7 +11157,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         React.createElement("b", { className:"text-blue-200" }, `+${formatPrice(printSurcharge)}`)),
                     React.createElement("div", { className: "checkout-simple-row" },
                         React.createElement("span", { className: "text-sky-100/70" }, "Entrega"),
-                        React.createElement("b", { className: "text-white" }, MP_PAYMENT_VISIBLE?"Descarga automática o WhatsApp":"WhatsApp"))),
+                        React.createElement("b", { className: "text-white" }, MP_PAYMENT_VISIBLE&&!manualEventPricing?"Descarga automática o WhatsApp":"WhatsApp"))),
                 false && React.createElement("details", { open:true, className: "checkout-simple-card checkout-simple-coupon mb-3" },
                     React.createElement("summary", { className: "flex items-center justify-between gap-3 text-sm font-black text-white" },
                         React.createElement("span", null, "Tengo cupón de descuento"),
