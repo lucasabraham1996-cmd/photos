@@ -4668,7 +4668,7 @@ function albumTeamSide(album, index, useFullName = false) {
 }
 function isTouchDevice() {
     try {
-        return Boolean((navigator && navigator.maxTouchPoints > 0) || window.matchMedia('(hover: none), (pointer: coarse)').matches || window.innerWidth <= 768);
+        return Boolean((navigator && navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches) || window.innerWidth <= 768);
     }
     catch (e) {
         return window.innerWidth <= 768;
@@ -4904,9 +4904,9 @@ function normalizeAlbums(data) {
         const teamNames = teamEntries.map(t => t.name || '').slice(0, 2);
         const metaRow = rawRows[0] || {};
         const dateTs = getAlbumDateFromRows(rawRows);
-        const publishedTs = parseAlbumDate(sheet.publishedAt || sheet.published_at || '') || 0;
+        const publishedTs = parseAlbumDate(sheet.publishedAt || sheet.published_at || (eventSheet ? pick(metaRow,['Fecha de publicación','Fecha publicacion']) : '') || '') || 0;
         const dateKey = dateTs ? String(dateTs) : 'sin_fecha';
-        const albumId = `${norm(albumBaseName) || `album_${idx + 1}`}_${dateKey}`;
+        const albumId = eventSheet ? `${norm(albumBaseName)}_${norm(originalSubAlbumName)||'general'}` : `${norm(albumBaseName) || `album_${idx + 1}`}_${dateKey}`;
         const isEvent = /^Evento\s*\|\s*/i.test(albumBaseName);
         const albumName = isEvent ? albumBaseName.replace(/^Evento\s*\|\s*/i,'').trim() : albumBaseName;
         const subAlbumId = `${albumId}_${norm(originalSubAlbumName) || 'general'}`;
@@ -4918,7 +4918,10 @@ function normalizeAlbums(data) {
             const usedMetaValues = new Set((teamEntries || []).map(t => String((t && t.raw) || '').trim()).filter(Boolean));
             if (rowLeadValue && usedMetaValues.has(String(rowLeadValue).trim()))
                 return null;
-            const rawUrl = findAnyImageUrl(row);
+            const eventGrade = eventSheet ? (pick(row,['Grado','Curso','División']) || 'Sin clasificar') : '';
+            const rawUrl = eventSheet ? pick(row,['Url preview','URL','Enlace','Link']) : findAnyImageUrl(row);
+            if(eventSheet && (!looksLikeImageUrl(rawUrl)||!pick(row,['Nombre de foto','Nombre','Archivo']))) return null;
+            const eventSubId = eventSheet ? albumId+'_grado_'+(norm(eventGrade)||'sin_clasificar') : subAlbumId;
             const url = toImgUrl(rawUrl, 420);
             const fullUrl = toImgUrl(rawUrl, 1600);
             if (!url)
@@ -4927,11 +4930,11 @@ function normalizeAlbums(data) {
             const name = pick(row, ["nombre de foto", "nombre_foto", "nombre foto", "nombre", "name", "titulo", "title", "archivo", "filename", "foto", "jugador", "player"]) || values[1] || `Foto ${i + 1}`;
             const promoEntries = parsePhotoPromotions(pick(row, ["promociones", "promocion", "promoción"]));
             return {
-                id: `${subAlbumId}_${i + 1}`,
+                id: eventSheet ? `${albumId}_foto_${extractDriveId(rawUrl)||i+1}` : `${subAlbumId}_${i + 1}`,
                 albumId,
                 albumName,
-                subAlbumId,
-                subAlbumName: subAlbumName || 'Galería',
+                subAlbumId:eventSubId,
+                subAlbumName: eventSheet ? eventGrade : (subAlbumName || 'Galería'),
                 sourceSheetName: sheetName,
                 index: i,
                 name,
@@ -4955,11 +4958,22 @@ function normalizeAlbums(data) {
         const coverPhoto = explicitCoverPhoto || photos[0] || null;
         const coverPriority = (explicitCoverPhoto ? 100 : 0) + (norm(subAlbumName).includes('primera') || norm(sheetName).includes('primera') ? 2 : 0);
         const metaPriority = norm(subAlbumName).includes('primera') || norm(sheetName).includes('primera') ? 2 : ((teamEntries || []).some(t => String((t && t.name) || '').trim() || String((t && t.logo) || '').trim() || String((t && t.color) || '').trim()) ? 1 : 0);
-        return { id: albumId, name: albumName, isEvent, sourceName: sheetName, subAlbumName: subAlbumName || 'Galería', subAlbumId, photos, cover: coverPhoto ? coverPhoto.url : "", coverPriority, fullPrice, dateTs, publishedTs, dateLabel: formatAlbumDate(dateTs), archived, teamColors, teamLogo, teamNames, teamEntries, metaPriority };
-    }).filter(a => a.photos.length > 0);
+        return { id: albumId, name: albumName, isEvent, eventShift: isEvent ? originalSubAlbumName : '', eventLogo:isEvent ? (toImgUrl(pick(metaRow,['Escudo del evento','Logo del evento']),600) || (norm(albumName).includes('aeronautica_argentina') ? 'https://drive.google.com/thumbnail?id=174i0y00Oy9yxW3Vj1GghFHbaFCLHkp2b&sz=w600' : '')) : '', sourceName: sheetName, subAlbumName: subAlbumName || 'Galería', subAlbumId, photos, cover: coverPhoto ? coverPhoto.url : "", coverPriority, fullPrice, dateTs, publishedTs, dateLabel: formatAlbumDate(dateTs), archived, teamColors, teamLogo, teamNames, teamEntries, metaPriority };
+    }).filter(a => a.photos.length > 0).flatMap(item=>{
+        if(!item.isEvent)return [item];
+        const grades=new Map();
+        item.photos.forEach(photo=>{
+            const key=photo.subAlbumId;
+            if(!grades.has(key))grades.set(key,{...item,subAlbumId:key,subAlbumName:photo.subAlbumName,photos:[],cover:'',coverPriority:0});
+            const group=grades.get(key);
+            group.photos.push(photo);
+            if(!group.cover||photo.isCover){group.cover=photo.url;group.coverPriority=photo.isCover?100:0;}
+        });
+        return Array.from(grades.values());
+    });
     const map = new Map();
     parsed.forEach(item => {
-        const current = map.get(item.id) || { id: item.id, name: item.name, isEvent: item.isEvent, photos: [], cover: "", coverPriority: -1, fullPrice: item.fullPrice, dateTs: item.dateTs || 0, publishedTs: item.publishedTs || 0, dateLabel: item.dateLabel || "", archived: false, subalbums: [], teamColors: item.teamColors, teamLogo: item.teamLogo, teamNames: item.teamNames, teamEntries: item.teamEntries, metaPriority: item.metaPriority || 0 };
+        const current = map.get(item.id) || { id: item.id, name: item.name, isEvent: item.isEvent, eventLogo:item.eventLogo, eventShift:item.eventShift, photos: [], cover: "", coverPriority: -1, fullPrice: item.fullPrice, dateTs: item.dateTs || 0, publishedTs: item.publishedTs || 0, dateLabel: item.dateLabel || "", archived: false, subalbums: [], teamColors: item.teamColors, teamLogo: item.teamLogo, teamNames: item.teamNames, teamEntries: item.teamEntries, metaPriority: item.metaPriority || 0 };
         current.photos = [...current.photos, ...item.photos];
         if ((item.coverPriority ?? 0) > (current.coverPriority ?? -1) || !current.cover) {
             current.cover = item.cover || current.cover;
@@ -4989,7 +5003,7 @@ function normalizeAlbums(data) {
             current.cover = current.cover || sa.cover;
             merged.set(sa.id, current);
         });
-        album.subalbums = sortSubAlbums(Array.from(merged.values()));
+        album.subalbums = album.isEvent ? Array.from(merged.values()).sort((a,b)=>(a.name==='Sin clasificar')-(b.name==='Sin clasificar')||a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'})) : sortSubAlbums(Array.from(merged.values()));
         return album;
     }).filter(a => a.photos.length > 0);
 }
@@ -5722,17 +5736,21 @@ function matchPickerTeamFilterKey(side) {
     return canonicalAppTeamKey(name) || norm(name);
 }
 
+function EventSchoolLogo({album,size=80}) {
+    return album&&album.eventLogo ? React.createElement('img',{src:album.eventLogo,alt:'Escudo de la institución',referrerPolicy:'no-referrer',style:{width:size+'px',height:Math.round(size*1.24)+'px',objectFit:'contain',borderRadius:'7px',display:'block',margin:'0 auto'},onError:e=>{e.currentTarget.style.display='none';}}) : React.createElement('i',{className:'fas fa-camera text-sky-200 text-2xl','aria-hidden':true});
+}
 function EventAlbumScene({album,compact=false}) {
     return React.createElement('div',{className:'w-full rounded-xl flex flex-col items-center justify-center text-center p-3',style:{minHeight:compact?'90px':'115px',background:'linear-gradient(135deg,#10263b,#164e63,#0b1220)',color:'#fff'}},
-        React.createElement('i',{className:'fas fa-camera text-sky-200 text-2xl mb-2','aria-hidden':true}),
+        React.createElement(EventSchoolLogo,{album,size:compact?52:64}),
         React.createElement('strong',{className:'text-xs uppercase tracking-widest text-sky-200'},'Evento'),
         React.createElement('span',{className:'font-bold text-sm mt-1'},album.name));
 }
 function EventAlbumHeader({album,subalbum,photoCount,onOpenStories}) {
     return React.createElement('section',{className:'rounded-3xl border border-sky-400/25 p-5 sm:p-7 mb-4 text-center',style:{background:'linear-gradient(135deg,#10263b,#164e63,#0b1220)'},'aria-label':'Evento: '+album.name},
         React.createElement('div',{className:'text-sky-200 text-xs font-bold uppercase tracking-widest mb-2'},React.createElement('i',{className:'fas fa-camera mr-2'}),'Actos y eventos'),
-        React.createElement('h1',{className:'text-white text-xl sm:text-3xl font-black'},album.name),
-        React.createElement('p',{className:'text-sky-100 text-sm mt-2'},[(subalbum&&subalbum.name)||((album.subalbums||[]).length===1?album.subalbums[0].name:''),album.dateLabel,photoCount+' fotos'].filter(Boolean).join(' · ')),
+        React.createElement(EventSchoolLogo,{album,size:112}),
+        React.createElement('h1',{className:'text-white text-xl sm:text-3xl font-black mt-3'},album.name),
+        React.createElement('p',{className:'text-sky-100 text-sm mt-2'},[album.eventShift,(subalbum&&subalbum.name)||((album.subalbums||[]).length===1?album.subalbums[0].name:''),album.dateLabel,photoCount+' fotos'].filter(Boolean).join(' · ')),
         photoCount>0&&React.createElement('button',{type:'button',className:'mt-4 rounded-full px-5 py-2 bg-white/15 text-white font-bold',onClick:onOpenStories},'Ver historias'));
 }
 function MatchPickerModal({ albums, onClose, onSelect }) {
@@ -6073,7 +6091,7 @@ function LaGalleryCoverCrests({album,compact=false}) {
     const home=sides.home,away=sides.away;
     const left=useLaCrestTeamPalette(home,'home');
     const right=useLaCrestTeamPalette(away,'away');
-    if(album&&album.isEvent)return React.createElement('span',{className:'inline-flex items-center gap-2 bg-black/70 text-white border border-white/25 rounded-full px-3 py-2 font-bold text-xs'},React.createElement('i',{className:'fas fa-camera text-sky-200'}),'Evento');
+    if(album&&album.isEvent)return React.createElement('span',{className:'inline-flex items-center gap-2 bg-black/70 text-white border border-white/25 rounded-full px-3 py-2 font-bold text-xs'},React.createElement(EventSchoolLogo,{album,size:compact?42:72}),'Evento');
     const renderOne=(team,palette)=>{
         const name=String((team&&team.name)||'Equipo').trim();
         const logo=String((team&&(team.appLogo||team.logo))||findAppTeamLogo(name)||'').trim();
@@ -6556,7 +6574,7 @@ function App() {
     const [priceAdminOpen, setPriceAdminOpen] = useState(false);
     const [iphoneInstallOpen, setIphoneInstallOpen] = useState(false);
     const [publicInstallOpen, setPublicInstallOpen] = useState(false);
-    const [publicAppInstalled, setPublicAppInstalled] = useState(() => navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches);
+    const [publicAppInstalled, setPublicAppInstalled] = useState(() => navigator.standalone === true || Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches));
     useEffect(() => {
         const installed = () => { setPublicAppInstalled(true); setPublicInstallOpen(false); };
         window.addEventListener('appinstalled', installed);
@@ -7185,7 +7203,7 @@ ${clone.outerHTML}`;
         const fallback=[...activeAlbums.filter(a=>!ids.has(a.id)&&(!newestAlbum||a.id!==newestAlbum.id)),...(newestAlbum&&!ids.has(newestAlbum.id)?[newestAlbum]:[])].slice(0,4-ranked.length);
         return {albums:[...ranked.map(x=>x.album),...fallback],count:ranked.length};
     },[displayAlbums,activeAlbums,mobileAlbumViews,photoDeviceViews,newestAlbum]);
-    const currentSubAlbums = useMemo(() => sortSubAlbums((currentAlbum && currentAlbum.subalbums) || []), [currentAlbum === null || currentAlbum === void 0 ? void 0 : currentAlbum.id, currentAlbum === null || currentAlbum === void 0 ? void 0 : currentAlbum.subalbums]);
+    const currentSubAlbums = useMemo(() => currentAlbum&&currentAlbum.isEvent ? (currentAlbum.subalbums||[]) : sortSubAlbums((currentAlbum && currentAlbum.subalbums) || []), [currentAlbum === null || currentAlbum === void 0 ? void 0 : currentAlbum.id, currentAlbum === null || currentAlbum === void 0 ? void 0 : currentAlbum.subalbums]);
     const currentSubAlbum = currentSubAlbums.find(sa => sa.id === activeSubAlbum) || null;
     const rawAlbumPhotos = currentSubAlbum ? currentSubAlbum.photos : (currentAlbum && (!currentAlbum.subalbums || currentAlbum.subalbums.length === 0) && Array.isArray(currentAlbum.photos) ? currentAlbum.photos : []);
     const albumPhotos = useMemo(()=>[...(rawAlbumPhotos||[])].reverse(),[rawAlbumPhotos]);
@@ -10650,10 +10668,10 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         currentSubAlbums.length > 0 && React.createElement("div", { className: "subalbum-panel la-category-panel-v10 mt-3" },
                             React.createElement("p", { className: "la-category-heading-v10" },
                                 React.createElement("i", { className:"fas fa-layer-group la-category-heading-icon-v10", "aria-hidden":true }),
-                                "Elegí una categoría"),
+                                currentAlbum.isEvent?"Elegí un grado":"Elegí una categoría"),
                             React.createElement("div", {
                                 className: "subalbum-showcase la-category-tabs-v134 la-category-grid-v10",
-                                role:"tablist", "aria-label":"Categorías del partido",
+                                role:"tablist", "aria-label":currentAlbum.isEvent?"Grados del evento":"Categorías del partido",
                                 style:{
                                     "--la-category-columns":Math.min(currentSubAlbums.length,3),
                                     "--la-category-mobile-columns":currentSubAlbums.length===4?2:Math.min(currentSubAlbums.length,3)
@@ -10686,7 +10704,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                                         sa.photos.length,
                                         " fotos")),
                                 React.createElement("div", { className: "subalbum-copy-wrap" },
-                                    React.createElement("i",{className:"fas fa-futbol la-category-tab-icon","aria-hidden":true}),
+                                    React.createElement("i",{className:currentAlbum.isEvent?"fas fa-graduation-cap la-category-tab-icon":"fas fa-futbol la-category-tab-icon","aria-hidden":true}),
                                     React.createElement("p", { className: "subalbum-copy-title" }, sa.name),
                                     React.createElement("span",{className:"la-category-tab-count"},(sa.photos||[]).length+" fotos"),
                                     React.createElement("p", { className: "subalbum-copy-meta" },
