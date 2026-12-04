@@ -4090,11 +4090,12 @@ function toDriveViewLink(url) {
 const orderDriveLink = (item) => item && item.driveId
     ? `https://drive.google.com/file/d/${item.driveId}/view?usp=sharing`
     : toDriveViewLink((item && (item.driveLink || item.rawUrl || item.originalUrl || item.url)) || "");
-const freePhotoDownloadUrl = photo => {
-    if (!photo || !photo.free) return '';
+const originalPhotoDownloadUrl = photo => {
+    if (!photo) return '';
     const id = extractDriveId(photo.rawUrl || photo.driveLink || photo.fullUrl || photo.url);
     return id ? 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(id) : '';
 };
+const freePhotoDownloadUrl = photo => photo && photo.free ? originalPhotoDownloadUrl(photo) : '';
 const downloadFreePhoto = photo => {
     const url = freePhotoDownloadUrl(photo);
     if (!url) { window.alert('Esta foto gratuita no tiene un enlace de descarga disponible.'); return; }
@@ -8025,12 +8026,19 @@ ${clone.outerHTML}`;
     const total = calculatedDiscountTotal;
     const couponPercent = appliedCoupon ? Math.max(0, Math.min(appliedCoupon.sheetOnly?100:90, Number(appliedCoupon.percent) || 0)) : 0;
     const PRINT_SURCHARGE_PER_PHOTO = 3000;
-    const promoEligibleTotal = appliedCoupon && appliedCoupon.sheetOnly ? selectedPhotos.filter(p => (p.promotions || []).some(x => x.code === appliedCoupon.code)).reduce((sum,p)=>sum+discountLinePrice(p),0) : total;
+    const matchesAppliedSheetCoupon = p => Boolean(appliedCoupon && appliedCoupon.sheetOnly &&
+        (p.promotions || []).some(x => x.code === appliedCoupon.code && (couponPercent !== 100 || Number(x.percent) === 100)));
+    const promoEligibleTotal = appliedCoupon && appliedCoupon.sheetOnly ? selectedPhotos.filter(matchesAppliedSheetCoupon).reduce((sum,p)=>sum+discountLinePrice(p),0) : total;
+    const couponDownloadPhotos = couponPercent === 100 && appliedCoupon && appliedCoupon.sheetOnly
+        ? selectedPhotos.filter(p => !p.free && matchesAppliedSheetCoupon(p)).map(p => ({id:p.id,name:p.name||p.code||'Foto',url:originalPhotoDownloadUrl(p)}))
+        : [];
     const checkoutDigitalTotal = Math.round(total - promoEligibleTotal * couponPercent / 100);
     const printSelectedPhotos = selectedPhotos.filter(p => printedPhotoIds.includes(p.id));
     const printSurcharge = checkoutPrint ? printSelectedPhotos.length * PRINT_SURCHARGE_PER_PHOTO : 0;
     const checkoutTotal = checkoutDigitalTotal + printSurcharge;
-    const manualEventCoupon=Boolean(appliedCoupon&&appliedCoupon.sheetOnly&&(appliedCoupon.code==='FAMILIAAERO'||(appliedCoupon.code==='CONOCIDOSALBO'&&checkoutTotal===0)));
+    const couponFreeCheckout = couponDownloadPhotos.length > 0 && checkoutTotal === 0 &&
+        selectedPhotos.every(p => p.free || matchesAppliedSheetCoupon(p));
+    const manualEventCoupon=Boolean(appliedCoupon&&appliedCoupon.sheetOnly&&couponPercent<100&&appliedCoupon.code==='FAMILIAAERO');
 
     const couponSavings = total - checkoutDigitalTotal;
     const savings = regular - checkoutDigitalTotal;
@@ -11280,7 +11288,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                 !mpReceiptView&&CLUB_ENABLED && React.createElement("div", { className:"checkout-guest-choice", role:"group", "aria-label":"Elegí cómo comprar" },
                     React.createElement("button", { type:"button", className:`checkout-guest-btn ${!checkoutWantsPoints ? 'active' : ''}`, onClick:()=>{setCheckoutWantsPoints(false);setCustomerDetailsSaved(false);setCustomerDetailsOpen(false);setCheckoutPriorClubAccount(null);setCheckoutCustomerName('');setCheckoutPhone('');setClubSessionPhone('');try{localStorage.removeItem('LA_CLUB_PHONE')}catch(e){}} }, "Continuar sin sumar puntos"),
                     React.createElement("p", null, "No necesitás registrarte. Elegí tus fotos y cómo querés pagar.")),
-                !mpReceiptView&&React.createElement("section",{className:"checkout-simple-card mb-3","aria-label":"Datos del comprador"},
+                !mpReceiptView&&!couponFreeCheckout&&React.createElement("section",{className:"checkout-simple-card mb-3","aria-label":"Datos del comprador"},
                     React.createElement("p",{className:"text-sm font-black text-white mb-2"},React.createElement("i",{className:"fas fa-user text-sky-300 mr-2"}),"Datos del comprador"),
                     React.createElement("div",{className:"grid gap-2"},
                         React.createElement("input",{value:checkoutCustomerName,onChange:e=>{setCheckoutCustomerName(e.target.value);setCheckoutSaveError('')},placeholder:"Nombre",autoComplete:"name",className:"customer-compact-input","aria-label":"Nombre y apellido del comprador"}),
@@ -11336,7 +11344,15 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                             cart.length,
                             " fotos seleccionadas")),
                     React.createElement("b", { className: "text-3xl sm:text-4xl text-white leading-none" }, formatPrice(checkoutTotal))),
-                !mpReceiptView&&React.createElement("section", { className:"checkout-payment-options",id:"checkout-mercadopago","aria-label":"Cómo querés pagar" },
+                !mpReceiptView&&couponDownloadPhotos.length>0&&React.createElement("section",{className:"checkout-simple-card mb-3","aria-label":"Descargar fotos con cupón"},
+                    React.createElement("p",{className:"text-sm font-black text-emerald-300 mb-2",role:"status"},React.createElement("i",{className:"fas fa-circle-check mr-2","aria-hidden":true}),"¡Cupón del 100% aplicado!"),
+                    React.createElement("p",{className:"text-xs text-sky-100 mb-3"},couponDownloadPhotos.length+" fotos digitales de tu carrito disponibles sin cargo. Tocá cada foto para descargar su original."+(!couponFreeCheckout?" Las demás fotos o impresiones mantienen su importe.":" No necesitás realizar ningún pago.")),
+                    React.createElement("div",{className:"mp-download-list"},couponDownloadPhotos.map(file=>file.url?
+                        React.createElement("a",{key:file.id,href:file.url,target:"_blank",rel:"noopener noreferrer",className:"mp-download-button block",download:file.name},
+                            React.createElement("i",{className:"fas fa-download","aria-hidden":true}),"Descargar "+file.name):
+                        React.createElement("p",{key:file.id,className:"text-xs text-amber-200"},file.name+": enlace no disponible."))),
+                    React.createElement("p",{className:"text-[11px] text-sky-100/65 mt-2"},"Si Google Drive abre una vista previa, tocá su botón de descarga.")),
+                !mpReceiptView&&!couponFreeCheckout&&React.createElement("section", { className:"checkout-payment-options",id:"checkout-mercadopago","aria-label":"Cómo querés pagar" },
                     React.createElement("p",{className:"payment-options-label"},"Elegí cómo pagar"),
                     React.createElement("button", {type:"button",onClick:payWithMercadoPago,
                         disabled:manualEventCoupon||checkoutTotal===0||!checkoutBuyerComplete||!MP_PAYMENT_VISIBLE||mpTrialBusy||mpCurrentCartPaid||(!selectedPhotos.length&&!mpResumeWithoutCart),
@@ -11381,7 +11397,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         React.createElement("b", { className:"text-blue-200" }, `+${formatPrice(printSurcharge)}`)),
                     React.createElement("div", { className: "checkout-simple-row" },
                         React.createElement("span", { className: "text-sky-100/70" }, "Entrega"),
-                        React.createElement("b", { className: "text-white" }, MP_PAYMENT_VISIBLE&&!manualEventCoupon?"Descarga automática o WhatsApp":"WhatsApp"))),
+                        React.createElement("b", { className: "text-white" }, couponFreeCheckout?"Descarga directa sin cargo":MP_PAYMENT_VISIBLE&&!manualEventCoupon?"Descarga automática o WhatsApp":"WhatsApp"))),
                 false && React.createElement("details", { open:true, className: "checkout-simple-card checkout-simple-coupon mb-3" },
                     React.createElement("summary", { className: "flex items-center justify-between gap-3 text-sm font-black text-white" },
                         React.createElement("span", null, "Tengo cupón de descuento"),
