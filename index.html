@@ -8030,7 +8030,7 @@ ${clone.outerHTML}`;
     const printSelectedPhotos = selectedPhotos.filter(p => printedPhotoIds.includes(p.id));
     const printSurcharge = checkoutPrint ? printSelectedPhotos.length * PRINT_SURCHARGE_PER_PHOTO : 0;
     const checkoutTotal = checkoutDigitalTotal + printSurcharge;
-    const manualEventCoupon=Boolean(appliedCoupon&&appliedCoupon.sheetOnly&&appliedCoupon.code==='FAMILIAAERO');
+    const manualEventCoupon=Boolean(appliedCoupon&&appliedCoupon.sheetOnly&&(appliedCoupon.code==='FAMILIAAERO'||(appliedCoupon.code==='CONOCIDOSALBO'&&checkoutTotal===0)));
 
     const couponSavings = total - checkoutDigitalTotal;
     const savings = regular - checkoutDigitalTotal;
