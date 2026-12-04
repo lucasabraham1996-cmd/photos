@@ -5797,7 +5797,6 @@ function MatchPickerModal({ albums, onClose, onSelect }) {
     const [visibleCount, setVisibleCount] = useState(10);
     const [selectedCategory, setSelectedCategory] = useState('todas');
     const [selectedTeam, setSelectedTeam] = useState('todos');
-    const [galleryType, setGalleryType] = useState('todas');
     const [teamFilterOpen, setTeamFilterOpen] = useState(false);
     const [categoryFilterOpen, setCategoryFilterOpen] = useState(false);
 
@@ -5857,12 +5856,11 @@ function MatchPickerModal({ albums, onClose, onSelect }) {
             const matchesCategory = selectedCategory === 'todas' || categories.some(cat => norm(cat) === norm(selectedCategory));
             const teamKeys = [matchPickerTeamFilterKey(sides.home), matchPickerTeamFilterKey(sides.away)];
             const matchesTeam = selectedTeam === 'todos' || (!album.isEvent && teamKeys.includes(selectedTeam));
-            const matchesType = galleryType === 'todas' || (galleryType === 'eventos' ? album.isEvent : !album.isEvent);
-            return matchesQuery && matchesCategory && matchesTeam && matchesType;
+            return matchesQuery && matchesCategory && matchesTeam && !album.isEvent;
         });
-    }, [albums, query, selectedCategory, selectedTeam, galleryType]);
+    }, [albums, query, selectedCategory, selectedTeam]);
 
-    useEffect(() => { setVisibleCount(10); }, [query, selectedCategory, selectedTeam, galleryType]);
+    useEffect(() => { setVisibleCount(10); }, [query, selectedCategory, selectedTeam]);
 
     const visibleAlbums = filtered.slice(0, visibleCount);
     const hasMoreMatches = filtered.length > visibleCount;
@@ -5915,14 +5913,12 @@ function MatchPickerModal({ albums, onClose, onSelect }) {
             React.createElement('div', { className: 'match-picker-head' },
                 React.createElement('span', { className: 'match-picker-kicker' }, React.createElement('i', { className: 'fas fa-bolt' }), 'Selector de galerías'),
                 React.createElement('h2', { className: 'match-picker-title' }, 'Elegí una galería'),
-                React.createElement('p', { className: 'match-picker-subtitle' }, 'Buscá partidos, actos o eventos y entrá directamente a sus fotos.')),
+                React.createElement('p', { className: 'match-picker-subtitle' }, 'Buscá un partido por equipo o categoría y entrá directamente a sus fotos.')),
 
             React.createElement('div', { className: 'match-picker-search-wrap' },
                 React.createElement('i', { className: 'fas fa-magnifying-glass match-picker-search-icon' }),
-                React.createElement('input', { value: query, onChange: e => setQuery(e.target.value), className: 'match-picker-search', placeholder: 'Buscar por equipo o evento...', autoFocus: true })),
+                React.createElement('input', { value: query, onChange: e => setQuery(e.target.value), className: 'match-picker-search', placeholder: 'Buscar por equipo o partido...', autoFocus: true })),
 
-            React.createElement('div',{className:'flex flex-wrap gap-2 mb-3','aria-label':'Tipo de galería'},
-                [['todas','Todas'],['partidos','Partidos'],['eventos','Actos y eventos']].map(([key,label])=>React.createElement('button',{key,type:'button','aria-pressed':galleryType===key,className:'rounded-full px-4 py-2 text-xs font-bold border '+(galleryType===key?'bg-sky-400 text-black border-sky-300':'bg-neutral-900 text-white border-neutral-700'),onClick:()=>{setGalleryType(key);setSelectedCategory('todas');setSelectedTeam('todos');setTeamFilterOpen(false);setCategoryFilterOpen(false);}},label))),
             React.createElement('div', { className: 'match-picker-filter-bar' },
                 React.createElement('button', {
                     type: 'button',
@@ -7218,7 +7214,7 @@ ${clone.outerHTML}`;
         return displayAlbums.filter(a=>!a.isEvent&&albumMatchesQuickSearch(a,q));
     }, [displayAlbums, albumSearch]);
     const homeGridAlbums = useMemo(() => norm(albumSearch)
-        ? homeSearchAlbums.filter(a => !newestAlbum || a.id !== newestAlbum.id)
+        ? homeSearchAlbums
         : recentHomeAlbums, [albumSearch, homeSearchAlbums, recentHomeAlbums, newestAlbum && newestAlbum.id]);
     const hiddenHomeAlbumCount = useMemo(() => {
         const visibleIds = new Set(recentHomeAlbums.map(a => a.id));
@@ -10617,14 +10613,14 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         React.createElement("span", { className: "text-[11px] font-semibold text-white uppercase tracking-widest" }, "Novedades")),
                     React.createElement("button", { type:"button", onClick:() => setMatchPickerOpen(true), className:"home-gallery-tab-btn" },
                         React.createElement("i", { className:"fas fa-futbol text-xs" }),
-                        React.createElement("span", null, "Todas las galerías"))),
+                        React.createElement("span", null, "Todos los partidos"))),
                 React.createElement("div", { className: "grid md:grid-cols-[1fr,auto] gap-3 mb-4 relative z-40 la-desktop-home-search" },
                     React.createElement("div", { className: "relative" },
                         React.createElement("i", { className: "fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-sky-300 text-sm pointer-events-none" }),
                         React.createElement("input", { value: albumSearch, onChange: e => setAlbumSearch(e.target.value), type:"search",
                             autoComplete:"off", spellCheck:false, role:"combobox", "aria-autocomplete":"list",
                             "aria-expanded":Boolean(norm(albumSearch)), "aria-controls":"la-home-search-suggestions",
-                            placeholder: "Buscar cualquier galería...",
+                            placeholder: "Buscar partido o equipo...",
                             className: "w-full bg-neutral-900/90 border border-neutral-800 rounded-2xl pl-11 pr-4 py-3 text-sm outline-none focus:border-sky-500" }),
                         norm(albumSearch) && React.createElement("div", {
                             id:"la-home-search-suggestions", role:"listbox", "aria-label":"Coincidencias de galerías",
