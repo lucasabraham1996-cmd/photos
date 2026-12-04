@@ -2769,6 +2769,47 @@ html:has(.la-event-page),html:has(.la-event-gallery-page),body:has(.la-event-pag
 .la-event-gallery-page .la-modal-overlay,.la-event-gallery-page .la-store-cart-bar,.la-event-gallery-page .cart-recovery-bar,.la-event-gallery-page .photo-viewer-lock{color-scheme:dark;color:#fff}
 @media(max-width:767px){.la-event-gallery-page .la-insta-topbar+.la-profile-header{min-height:0!important;margin:0!important;padding-top:76px!important}}
 </style>
+<style id="la-event-full-white-20261204">
+/* Override the public premium dark canvas, not just its cards. Explicit state also works without :has(). */
+html[data-la-event-theme="light"],html[data-la-event-theme="light"] body,html[data-la-event-theme="light"] body #root,
+html[data-la-event-theme="light"][data-la-route="public"] #root > .min-h-screen.la-event-gallery-page,
+html[data-la-route="public"] #root > .min-h-screen.la-event-gallery-page,
+html[data-la-event-theme="light"] #root > .la-event-page,
+html[data-la-event-theme="light"] #root > .la-event-gallery-page,
+html[data-la-event-theme="light"] .la-event-gallery-page > .max-w-6xl{
+  background:#fff!important;background-image:none!important;color:#172638!important;color-scheme:light!important;
+}
+html[data-la-event-theme="light"] body:before,html[data-la-event-theme="light"] body:after{background:none!important;box-shadow:none!important}
+html[data-la-event-theme="light"] .la-event-gallery-page .la-profile-header{background:transparent!important;box-shadow:none!important}
+.la-event-gallery-page .la-event-gallery-content{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,auto);align-items:end;gap:14px!important}
+.la-event-gallery-page .la-event-gallery-content>div{min-width:0!important}
+.la-event-gallery-page .la-event-gallery-content>div>p{color:#344b63!important}
+.la-event-gallery-page .la-event-gallery-content .subalbum-panel.la-category-panel-v10{background:#f4f8fc!important;border-color:#d8e3ed!important}
+.la-event-gallery-page .la-event-gallery-content .subalbum-panel.la-category-panel-v10>.la-category-heading-v10{color:#193c5d!important}
+.la-event-gallery-page .la-event-gallery-content .subalbum-panel.la-category-panel-v10>.la-category-heading-v10 .la-category-heading-icon-v10{color:#0755ae!important}
+.la-event-gallery-page .subalbum-showcase.la-category-tabs-v134.la-category-grid-v10>.la-category-tab-v134{background:#fff!important;background-image:none!important;border:1px solid #cbdbea!important;box-shadow:none!important}
+.la-event-gallery-page .subalbum-showcase.la-category-tabs-v134.la-category-grid-v10>.la-category-tab-v134:before{display:none!important;background:none!important}
+.la-event-gallery-page .subalbum-showcase.la-category-tabs-v134.la-category-grid-v10>.la-category-tab-v134:after{background:#0755ae!important;box-shadow:none!important}
+.la-event-gallery-page .subalbum-showcase.la-category-tabs-v134.la-category-grid-v10>.la-category-tab-v134.active{background:#e7f1fc!important;border-color:#0755ae!important;box-shadow:none!important}
+.la-event-gallery-page .subalbum-showcase.la-category-tabs-v134.la-category-grid-v10>.la-category-tab-v134:hover{border-color:#0755ae!important}
+.la-event-gallery-page .subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 .la-category-tab-v134 .subalbum-copy-title{color:#193c5d!important;text-shadow:none!important}
+.la-event-gallery-page .subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 .la-category-tab-v134 .la-category-tab-count{color:#46586c!important}
+.la-event-gallery-page .subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 .la-category-tab-v134 .la-category-tab-icon{color:#0755ae!important;filter:none!important}
+.la-event-gallery-page .la-event-gallery-content .la-photo-tools{align-self:end;min-width:0}
+.la-event-gallery-page .la-event-gallery-content .la-photo-search-wrap{flex-basis:100%;background:#f4f8fc!important}
+.la-event-gallery-page .la-event-gallery-content .la-photo-tools .la-photo-search-count{color:#46586c!important}
+.la-event-gallery-page .la-event-detail-logo{background:var(--event-bg,#0755ae)!important}
+@media(max-width:1023px){.la-event-gallery-page .la-event-gallery-content{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}.la-event-gallery-page .la-event-gallery-content .la-photo-tools{margin-bottom:0!important}.la-event-gallery-page .la-event-gallery-content>div:last-child{width:100%!important}}
+@media(max-width:767px){
+html[data-la-event-theme="light"] .la-event-gallery-page .la-insta-topbar{background:#fff!important;box-shadow:0 4px 14px #17344c12!important;border-color:#d9e3ed!important}
+.la-event-gallery-page .la-insta-topbar+.la-profile-header{padding-top:calc(76px + env(safe-area-inset-top,0px))!important;margin:0!important;min-height:0!important}
+.la-event-gallery-page .la-event-detail{padding:16px!important;gap:14px!important}
+.la-event-gallery-page .la-event-detail h1{font-size:clamp(20px,5.6vw,26px)!important;line-height:1.24!important}
+.la-event-gallery-page .la-event-gallery-content .subalbum-showcase.la-category-grid-v10{grid-template-columns:repeat(min(var(--la-category-mobile-columns,2),2),minmax(0,1fr))!important}
+.la-event-gallery-page .la-event-gallery-content .la-photo-search-wrap input{font-size:16px!important}
+.la-event-gallery-page .la-store-bottom-nav{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}
+}
+</style>
 </head>
 <body style="background:#050505;color:#fff;">
   <div id="boot-overlay" style="position:fixed;inset:0;z-index:99999;background:#050505;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;">
@@ -7354,6 +7395,14 @@ ${clone.outerHTML}`;
     };
     const allPhotos = useMemo(() => displayAlbums.flatMap(a => a.photos || []), [displayAlbums]);
     const currentAlbum = displayAlbums.find(a => a.id === activeAlbum) || null;
+    const eventLightTheme=!admin&&(route==='#/eventos'||Boolean(currentAlbum&&currentAlbum.isEvent&&getAlbumIdFromHash(route)));
+    React.useLayoutEffect(()=>{
+        const root=document.documentElement;
+        if(eventLightTheme)root.setAttribute('data-la-event-theme','light');else root.removeAttribute('data-la-event-theme');
+        setNamedMeta('theme-color',eventLightTheme?'#ffffff':'#000000');
+        setNamedMeta('apple-mobile-web-app-status-bar-style',eventLightTheme?'default':'black-translucent');
+        return ()=>{root.removeAttribute('data-la-event-theme');};
+    },[eventLightTheme]);
     useEffect(()=>{
         if(!currentAlbum||!currentAlbum.id||admin)return;
         const id=currentAlbum.id;
