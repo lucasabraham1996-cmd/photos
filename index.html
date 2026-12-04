@@ -4299,6 +4299,18 @@ function promiseAnySafe(promises) {
         }));
     });
 }
+async function mergeAllBoysClosingEvent(data, force = false) {
+    const eventName = 'Evento | Acto de cierre – CA All Boys: Galería';
+    if (!data || !Array.isArray(data.albums) || data.albums.some(a => a.name === eventName)) return data;
+    try {
+        const res = await fetch('/event-all-boys-cierre.json?v=' + (force ? Date.now() : Math.floor(Date.now()/300000)), {cache:force?'no-store':'no-cache'});
+        if (!res.ok) throw new Error('No se pudo consultar el acto de cierre');
+        const event = await res.json();
+        if (event.name === eventName && Array.isArray(event.rows) && event.rows.length > 1)
+            return {...data,albums:[event,...data.albums]};
+    } catch (error) { console.warn('No se pudo cargar el catálogo de All Boys',error); }
+    return data;
+}
 async function fetchGalleryData({ force = false } = {}) {
     let snapshotError = null;
     try {
@@ -4308,7 +4320,7 @@ async function fetchGalleryData({ force = false } = {}) {
         const data = await response.json();
         if (!data || data.ok === false || !Array.isArray(data.albums) || !data.albums.length)
             throw new Error('El respaldo de la galería está vacío o no es válido');
-        return data;
+        return mergeAllBoysClosingEvent(data, force);
     }
     catch (e) {
         snapshotError = e;
@@ -4318,7 +4330,7 @@ async function fetchGalleryData({ force = false } = {}) {
         const data = await jsonp(APPS_SCRIPT_URL.trim(), force ? 38000 : 18000, { force });
         if (!data || data.ok === false || data.error || !Array.isArray(data.albums) || !data.albums.length)
             throw new Error((data && data.error) || 'La fuente principal no devolvió álbumes válidos');
-        return data;
+        return mergeAllBoysClosingEvent(data, force);
     }
     throw snapshotError || new Error('No respondió ninguna fuente de galería');
 }
@@ -5938,7 +5950,7 @@ function matchPickerTeamFilterKey(side) {
 function EventSchoolLogo({album,size=80}) {
     return album&&album.eventLogo ? React.createElement('img',{src:album.eventLogo,alt:'Escudo de la institución',referrerPolicy:'no-referrer',style:{width:size+'px',height:Math.round(size*1.24)+'px',objectFit:'contain',borderRadius:'7px',display:'block',margin:'0 auto'},onError:e=>{e.currentTarget.style.display='none';}}) : React.createElement('i',{className:'fas fa-camera text-sky-200 text-2xl','aria-hidden':true});
 }
-function eventCrestTeam(album){return {name:album&&album.name||'Evento',logo:album&&album.eventLogo||'',color:'#0755ae'};}
+function eventCrestTeam(album){return {name:album&&album.name||'Evento',logo:album&&album.eventLogo||'',color:album&&/all boys/i.test(album.name||'')?'#b8b8b8':'#0755ae'};}
 function EventAlbumScene({album,compact=false}) {
     return React.createElement(LaPremierDuel,{teamA:eventCrestTeam(album),teamB:{},options:{compact,single:true}});
 }
