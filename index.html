@@ -5950,7 +5950,7 @@ function matchPickerTeamFilterKey(side) {
 function EventSchoolLogo({album,size=80}) {
     return album&&album.eventLogo ? React.createElement('img',{src:album.eventLogo,alt:'Escudo de la institución',referrerPolicy:'no-referrer',style:{width:size+'px',height:Math.round(size*1.24)+'px',objectFit:'contain',borderRadius:'7px',display:'block',margin:'0 auto'},onError:e=>{e.currentTarget.style.display='none';}}) : React.createElement('i',{className:'fas fa-camera text-sky-200 text-2xl','aria-hidden':true});
 }
-function eventCrestTeam(album){return {name:album&&album.name||'Evento',logo:album&&album.eventLogo||'',color:album&&/all boys/i.test(album.name||'')?'#b8b8b8':'#0755ae'};}
+function eventCrestTeam(album){return {name:album&&album.name||'Evento',logo:album&&album.eventLogo||'',color:album&&/acto de cierre.*all boys/i.test(album.name||'')?'#000000':'#0755ae'};}
 function EventAlbumScene({album,compact=false}) {
     return React.createElement(LaPremierDuel,{teamA:eventCrestTeam(album),teamB:{},options:{compact,single:true}});
 }
@@ -6321,7 +6321,7 @@ function useLaEventPalette(album){
     const fallback=norm(team.name).includes('aeronautica_argentina')?'#0755ae':validHexColor(album&&album.eventColor)||'#52728c';
     const [detected,setDetected]=React.useState({logo:'',bg:''});
     React.useEffect(()=>{let alive=true;if(!logo)return;laPaletteFromLogo(logo,{bg:fallback,accent:fallback}).then(p=>{if(alive)setDetected({logo,bg:validHexColor(p.bg)||fallback});});return()=>{alive=false;};},[logo,fallback]);
-    const bg=detected.logo===logo&&detected.bg?detected.bg:fallback;
+    const bg=/acto de cierre.*all boys/i.test(team.name)?'#000000':(detected.logo===logo&&detected.bg?detected.bg:fallback);
     const ink=laCrestContrast(bg,'#ffffff')>=4.5?'#ffffff':'#102033';
     const accent=laCrestContrast(bg,'#ffffff')>=4.5?bg:laShadeHex(bg,-.55);
     return {bg,ink,accent};
