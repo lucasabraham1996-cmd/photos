@@ -2,8 +2,8 @@
    Legacy #/album/... links stay readable. No admin/payment secrets in path. */
 (function (root) {
   'use strict';
-  const sections = Object.freeze({inicio:'#/galeria',galeria:'#/galeria',admin:'#/admin',club:'#/club',promociones:'#/promociones',precios:'#/precios',comoabonar:'#/comoabonar'});
-  const reserved = new Set(['inicio','galeria','admin','club','album','assets','docs','tests','scripts','cloudflare','contrataciones','como-comprar','como-pedir','index','404','checkout','compras','promociones','precios','comoabonar']);
+  const sections = Object.freeze({inicio:'#/galeria',galeria:'#/galeria',eventos:'#/eventos',admin:'#/admin',club:'#/club',promociones:'#/promociones',precios:'#/precios',comoabonar:'#/comoabonar'});
+  const reserved = new Set(['inicio','galeria','eventos','admin','club','album','assets','docs','tests','scripts','cloudflare','contrataciones','como-comprar','como-pedir','index','404','checkout','compras','promociones','precios','comoabonar']);
   let reg = {bySlug:new Map(),byAlbum:new Map(),bySub:new Map()};
   const ascii = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const token = value => ascii(value).replace(/[^a-z0-9]/g,'');
@@ -141,7 +141,7 @@
     if(h==='#/galeria') return '/';
     if(h==='#/admin') return '/admin';
     if(h==='#/club') return '/club';
-    if(['#/promociones','#/precios','#/comoabonar'].includes(h))return h.slice(1);
+    if(['#/eventos','#/promociones','#/precios','#/comoabonar'].includes(h))return h.slice(1);
     return '';
   }
   function segment() {
