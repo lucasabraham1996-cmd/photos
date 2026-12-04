@@ -2713,6 +2713,11 @@ img{-webkit-user-drag:none;}
 @media(prefers-reduced-motion:reduce){.la-mobile-store button{transition:none!important}.la-mobile-store button:hover{transform:none!important}}
 </style>
 <style id="la-event-light-theme-20261204">
+/* La marca original es blanca y transparente: versión oscura sólo en eventos. */
+.la-event-page .la-store-page-top>a{display:grid!important;place-items:center;width:52px;height:44px;flex:0 0 52px;background:transparent!important}
+.la-event-page .la-store-page-top>a>img,.la-event-gallery-page .la-insta-topbar .la-insta-logo>img{filter:brightness(0) saturate(100%) invert(12%) sepia(23%) saturate(1250%) hue-rotate(174deg) brightness(95%) contrast(94%)!important;opacity:1!important;mix-blend-mode:normal!important;object-fit:contain!important}
+.la-event-gallery-page .la-insta-topbar .la-insta-logo{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+
 html:has(.la-event-page),html:has(.la-event-gallery-page),body:has(.la-event-page),body:has(.la-event-gallery-page),#root:has(.la-event-page),#root:has(.la-event-gallery-page){background:#fff!important;color:#172638!important;color-scheme:light}
 .la-event-page,.la-event-gallery-page{background:#fff!important;color:#172638!important;color-scheme:light;--ev-border:#d9e3ed;--ev-blue:#0755ae;--ev-muted:#46586c;--ev-soft:#f2f7fc}
 .la-event-page .la-store-page-top,.la-event-gallery-page .la-insta-topbar{background:#fff!important;border-color:var(--ev-border)!important;color:#172638!important;box-shadow:0 5px 20px #17344c0c!important}
