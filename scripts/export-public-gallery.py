@@ -17,7 +17,25 @@ def get(url):
     with urllib.request.urlopen(req, timeout=45) as response:
         return response.read().decode('utf-8-sig')
 
+def photo_count(album):
+    return len({str(row.get('Url preview', '')).strip() for row in album['rows']
+                if str(row.get('Url preview', '')).strip()})
+
+def event_backup(tab):
+    # Only explicitly registered public events can use an independent backup.
+    filename = tab.get('fallbackFile')
+    if not filename:
+        return None
+    path = ROOT / filename
+    album = json.loads(path.read_text(encoding='utf-8'))
+    if album.get('name') != tab['name'] or not isinstance(album.get('rows'), list):
+        raise ValueError('Unexpected event backup structure: ' + filename)
+    if photo_count(album) < int(tab.get('photoCount', 1)):
+        raise ValueError('Incomplete event backup: ' + filename)
+    return album
+
 def sheet_rows(tab):
+    backup = event_backup(tab)
     gid = str(tab['gid'])
     errors = []
     for url in (PUBLISHED + '&gid=' + gid, NATIVE + '&gid=' + gid):
@@ -46,9 +64,15 @@ def sheet_rows(tab):
             free_count = sum(str(row.get('Foto gratuita', '')).strip().casefold() in ('sí', 'si', 'yes', 'true', '1', 'x') for row in converted)
             promo_count = sum(bool(str(row.get('Promociones', '')).strip()) for row in converted)
             print('Photo tab', gid, 'rows', len(converted), 'free', free_count, 'promotions', promo_count, flush=True)
-            return {'name':tab['name'], 'hidden':bool(tab['hidden']), 'publishedAt':tab.get('publishedAt', ''), 'rows':converted}
+            album = {'name':tab['name'], 'hidden':bool(tab['hidden']), 'publishedAt':tab.get('publishedAt', ''), 'rows':converted}
+            if backup is not None and photo_count(album) < photo_count(backup):
+                raise ValueError('Public event export is older or incomplete')
+            return album
         except Exception as error:
             errors.append(type(error).__name__ + ': ' + str(error)[:120])
+    if backup is not None:
+        print('Using verified event backup', tab['name'], photo_count(backup), flush=True)
+        return backup
     raise RuntimeError('Photo tab ' + gid + ' could not be read: ' + '; '.join(errors))
 
 # Read only public storefront controls; never export orders, secrets or administrative tabs.
