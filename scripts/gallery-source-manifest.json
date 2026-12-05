@@ -1,5 +1,15 @@
 [
   {
+    "gid": 2026120402,
+    "name": "Evento | Acto de cierre – CA All Boys: Galería",
+    "hidden": false,
+    "publishedAt": "04/12/2026",
+    "unitPriceARS": 2000,
+    "photoCount": 837,
+    "source_folder": "https://drive.google.com/drive/folders/17VP1jCTGexGcrtNNRwV0LFZahlU0vJyA",
+    "fallbackFile": "event-all-boys-cierre.json"
+  },
+  {
     "gid": 2026120301,
     "name": "Evento | Acto de fin de año – Aeronáutica Argentina de Córdoba: Turno tarde",
     "hidden": false,
