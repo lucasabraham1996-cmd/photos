@@ -4325,7 +4325,7 @@ async function fetchGalleryData({ force = false } = {}) {
         const data = await response.json();
         if (!data || data.ok === false || !Array.isArray(data.albums) || !data.albums.length)
             throw new Error('El respaldo de la galería está vacío o no es válido');
-        return mergeAllBoysClosingEvent(data, force);
+        return data;
     }
     catch (e) {
         snapshotError = e;
@@ -4335,7 +4335,7 @@ async function fetchGalleryData({ force = false } = {}) {
         const data = await jsonp(APPS_SCRIPT_URL.trim(), force ? 38000 : 18000, { force });
         if (!data || data.ok === false || data.error || !Array.isArray(data.albums) || !data.albums.length)
             throw new Error((data && data.error) || 'La fuente principal no devolvió álbumes válidos');
-        return mergeAllBoysClosingEvent(data, force);
+        return data;
     }
     throw snapshotError || new Error('No respondió ninguna fuente de galería');
 }
