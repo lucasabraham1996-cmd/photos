@@ -4217,6 +4217,17 @@ function getMosaicSpanClass(photo, idx, total = 0) {
         return ['span-horizontal', 'span-standard', 'span-standard'][idx - (safeTotal - 3)] || 'span-standard';
     return pattern[idx] || 'span-standard';
 }
+// Mantener miniaturas ligeras y reservar el detalle para los cuadros que lo necesitan.
+function albumPreviewWidth(mode, span) {
+    if (mode === 'large') return 480;
+    if (mode === 'gallery') return 300;
+    if (span === 'span-featured' || span === 'span-horizontal') return 480;
+    if (span === 'span-vertical') return 360;
+    return 300;
+}
+function detailedPreviewUrl(photo) {
+    return toImgUrl(photo.rawUrl || photo.fullUrl || photo.url, 720) || photo.url;
+}
 function getAlbumDateFromRows(rows) {
     for (const r of rows || []) {
         const raw = pick(r, ["fecha", "date", "día", "dia", "fecha album", "fecha_album", "evento fecha", "fecha evento"]);
@@ -7574,9 +7585,11 @@ ${clone.outerHTML}`;
         return ()=>window.clearTimeout(timer);
     },[matchStories,matchStoryIndex,matchStoryPaused]);
 
-    const totalAlbumPages = Math.max(1, Math.ceil(searchedAlbumPhotos.length / 60));
+    // Cuadros grandes: menos imágenes por página para compensar el mayor tamaño.
+    const albumPageSize = viewMode === 'large' ? 30 : 60;
+    const totalAlbumPages = Math.max(1, Math.ceil(searchedAlbumPhotos.length / albumPageSize));
     const safeAlbumPage = Math.min(Math.max(1, albumPage), totalAlbumPages);
-    const pagedPhotos = useMemo(() => searchedAlbumPhotos.slice((safeAlbumPage - 1) * 60, safeAlbumPage * 60), [searchedAlbumPhotos, safeAlbumPage]);
+    const pagedPhotos = useMemo(() => searchedAlbumPhotos.slice((safeAlbumPage - 1) * albumPageSize, safeAlbumPage * albumPageSize), [searchedAlbumPhotos, safeAlbumPage, albumPageSize]);
     // Numeración inversa dentro de cada categoría/álbum: la última foto es la Nº 1.
     // La secuencia continúa correctamente entre páginas y en el visor ampliado.
     const photoSequenceNumber = (photo) => {
@@ -10990,13 +11003,13 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                             searchedAlbumPhotos.length+' de '+albumPhotos.length+' fotos')),
                     React.createElement("div", { className: "flex flex-col gap-2 w-full lg:w-auto" },
                         React.createElement("div", { className: "bg-neutral-900 border border-neutral-800 rounded-xl p-1 grid grid-cols-3 gap-1 w-full sm:w-auto" },
-                            React.createElement("button", { onClick: () => setViewMode('mosaic'), className: `px-3 py-2.5 rounded-lg text-[11px] sm:text-xs font-bold ${viewMode === 'mosaic' ? 'bg-white text-black' : 'text-neutral-300'}` },
+                            React.createElement("button", { onClick: () => { if (viewMode !== 'mosaic') { setAlbumPage(1); setViewMode('mosaic'); } }, className: `px-3 py-2.5 rounded-lg text-[11px] sm:text-xs font-bold ${viewMode === 'mosaic' ? 'bg-white text-black' : 'text-neutral-300'}` },
                                 React.createElement("i", { className: "fas fa-table-cells mr-1" }),
                                 "Mosaico"),
-                            React.createElement("button", { onClick: () => setViewMode('large'), className: `px-3 py-2.5 rounded-lg text-[11px] sm:text-xs font-bold ${viewMode === 'large' ? 'bg-white text-black' : 'text-neutral-300'}` },
+                            React.createElement("button", { onClick: () => { if (viewMode !== 'large') { setAlbumPage(1); setViewMode('large'); } }, className: `px-3 py-2.5 rounded-lg text-[11px] sm:text-xs font-bold ${viewMode === 'large' ? 'bg-white text-black' : 'text-neutral-300'}` },
                                 React.createElement("i", { className: "fas fa-expand mr-1" }),
                                 "Grandes"),
-                            React.createElement("button", { onClick: () => setViewMode('gallery'), className: `px-3 py-2.5 rounded-lg text-[11px] sm:text-xs font-bold ${viewMode === 'gallery' ? 'bg-white text-black' : 'text-neutral-300'}` },
+                            React.createElement("button", { onClick: () => { if (viewMode !== 'gallery') { setAlbumPage(1); setViewMode('gallery'); } }, className: `px-3 py-2.5 rounded-lg text-[11px] sm:text-xs font-bold ${viewMode === 'gallery' ? 'bg-white text-black' : 'text-neutral-300'}` },
                                 React.createElement("i", { className: "fas fa-images mr-1" }),
                                 "Galer\u00EDa")),
                         React.createElement("button", { onClick: () => { navigator.clipboard.writeText(albumUrl(currentAlbum.id, activeSubAlbum)); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 1800); }, className: "w-full bg-neutral-900 border border-neutral-800 hover:bg-neutral-800 text-sm px-4 py-3 rounded-xl font-bold" },
@@ -11004,7 +11017,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                             linkCopied ? "URL copiada" : "Copiar link actual"))),
                 viewMode === 'gallery' && focusPhoto && React.createElement("div", { className: "la-gallery-focus-panel bg-neutral-950 border border-neutral-800 rounded-3xl p-3 sm:p-4 mb-4" },
                     React.createElement("div", { onContextMenu: e => e.preventDefault(), onDragStart: e => e.preventDefault(), onTouchStart: e => { var _a, _b; return touchStartX.current = (_b = (_a = e.touches) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.clientX; }, onTouchEnd: handleSwipeEnd(moveFocus), className: "photo-viewer-lock relative rounded-2xl overflow-hidden bg-black min-h-[260px] sm:min-h-[320px] flex items-center justify-center" },
-                        React.createElement("img", { src: focusPhoto.url, loading: "eager", decoding: "async", draggable: false, onContextMenu: e => e.preventDefault(), className: "protected-photo max-h-[72vh] w-full object-contain" }),
+                        React.createElement("img", { src: detailedPreviewUrl(focusPhoto), loading: "eager", decoding: "async", draggable: false, onContextMenu: e => e.preventDefault(), className: "protected-photo max-h-[72vh] w-full object-contain" }),
                         React.createElement(PreviewWatermark, { ...wmProps(focusPhoto.albumId) }),
                         React.createElement("button", { onClick: () => moveFocus(-1), className: "absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 px-3 h-10 rounded-full bg-black/70 border border-white/20 text-white font-bold text-xs" },
                             React.createElement("i", { className: "fas fa-chevron-left sm:mr-1" }),
@@ -11054,7 +11067,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                     const isFocus = (focusPhoto === null || focusPhoto === void 0 ? void 0 : focusPhoto.id) === photo.id;
                     return React.createElement("div", { key: photo.id, className: `contain-strict mosaic-tile relative overflow-hidden ${viewMode === 'mosaic' ? getMosaicSpanClass(photo, photoIndex, pagedPhotos.length) : 'rounded-xl aspect-[4/5]'} cursor-pointer transition-all duration-300 ${isSelected ? (bulkQuoteMode ? 'ring-2 ring-emerald-400 scale-[0.97] shadow-[0_0_30px_rgba(52,211,153,0.22)]' : 'ring-2 ring-indigo-500 scale-[0.97] shadow-[0_0_30px_rgba(99,102,241,0.2)]') : isFocus && viewMode === 'gallery' ? 'ring-2 ring-emerald-400 bg-neutral-900' : 'hover:opacity-90 bg-neutral-900 border border-neutral-800'}` },
                         React.createElement("button", { onClick: () => viewMode === 'gallery' ? setFocusPhoto(photo) : setViewer(photo), className: "absolute inset-0 z-10", "aria-label": "Ver foto" }),
-                        React.createElement("img", { src: toImgUrl(photo.rawUrl || photo.fullUrl || photo.url, 360), loading: "lazy", decoding: "async", draggable: false, onContextMenu: e => e.preventDefault(), className: "protected-photo w-full h-full object-cover pointer-events-none" }),
+                        React.createElement("img", { src: toImgUrl(photo.rawUrl || photo.fullUrl || photo.url, albumPreviewWidth(viewMode, viewMode === 'mosaic' ? getMosaicSpanClass(photo, photoIndex, pagedPhotos.length) : '')), loading: "lazy", decoding: "async", draggable: false, onContextMenu: e => e.preventDefault(), className: "protected-photo w-full h-full object-cover pointer-events-none" }),
                         React.createElement(PreviewWatermark, { ...wmProps(photo.albumId), compact: viewMode === 'mosaic' }),
                         React.createElement("span", { className: "absolute top-2 left-2 z-20 pointer-events-none rounded-lg border border-sky-400/45 bg-black/80 px-2.5 py-1 text-xs font-black text-sky-300 shadow-[0_3px_12px_rgba(56,189,248,.16)]", "aria-label": "Foto número " + photoSequenceNumber(photo) },
                             String(photoSequenceNumber(photo))),
@@ -11540,7 +11553,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
         viewer && React.createElement(Modal, { onClose: () => setViewer(null), max: "max-w-6xl" },
             React.createElement("div", { className: "grid lg:grid-cols-[1.2fr,.8fr] gap-5 items-start" },
                 React.createElement("div", { onContextMenu: e => e.preventDefault(), onDragStart: e => e.preventDefault(), onTouchStart: e => { var _a, _b; return touchStartX.current = (_b = (_a = e.touches) === null || _a === void 0 ? void 0 : _a[0]) === null || _b === void 0 ? void 0 : _b.clientX; }, onTouchEnd: handleSwipeEnd(moveViewer), className: "photo-viewer-lock rounded-3xl overflow-hidden bg-black border border-neutral-800 relative" },
-                    React.createElement("img", { src: viewer.url, loading: "eager", decoding: "async", draggable: false, onContextMenu: e => e.preventDefault(), className: "protected-photo w-full max-h-[80vh] object-contain mx-auto" }),
+                    React.createElement("img", { src: detailedPreviewUrl(viewer), loading: "eager", decoding: "async", draggable: false, onContextMenu: e => e.preventDefault(), className: "protected-photo w-full max-h-[80vh] object-contain mx-auto" }),
                     React.createElement(PreviewWatermark, { ...wmProps(viewer.albumId) }),
                     React.createElement('button',{type:'button',onClick:e=>{e.stopPropagation();toggleFavorite(viewer.id);},className:'absolute top-3 right-3 z-30 w-11 h-11 rounded-full bg-black/70 border border-white/30 flex items-center justify-center text-xl '+(favoriteIds.includes(viewer.id)?'text-red-500':'text-white'),'aria-pressed':favoriteIds.includes(viewer.id),'aria-label':favoriteIds.includes(viewer.id)?'Quitar de favoritas':'Guardar en favoritas'},React.createElement('i',{className:favoriteIds.includes(viewer.id)?'fas fa-heart':'far fa-heart'})),
                     // Sin cartel superpuesto: la licencia se informa debajo del carrito.
