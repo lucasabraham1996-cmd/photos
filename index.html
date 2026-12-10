@@ -10316,11 +10316,13 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                                         o.rejected ? 'Rechazado' : o.delivered ? 'Cargado y entregado' : 'Pendiente'),
                                     React.createElement("button", { onClick: () => openOrderFromQueue(o), className: "bg-neutral-800 hover:bg-neutral-700 px-3 py-2 rounded-xl text-xs font-black" }, "Abrir")));
                         })))),
-            React.createElement("div",{hidden:adminPanelTab!=='pedidos',className:"mb-5 rounded-2xl border border-white/10 bg-black/25 p-3 sm:p-4"},
-                    React.createElement("div",{className:"flex flex-wrap gap-2 items-center justify-between mb-3"},
+            React.createElement("details",{hidden:adminPanelTab!=='pedidos',className:"group mb-5 rounded-2xl border border-white/10 bg-black/25 p-3 sm:p-4"},
+                    React.createElement("summary",{className:"flex cursor-pointer list-none select-none flex-wrap gap-2 items-center justify-between [&::-webkit-details-marker]:hidden"},
                         React.createElement("h3",{className:"text-lg font-black text-white"},"Últimos pedidos registrados"),
-                        React.createElement("span",{className:"text-xs text-neutral-400"},"Últimos 30 días · hasta 8 pedidos")),
-                    React.createElement("div",{className:"grid gap-2"},
+                        React.createElement("span",{className:"flex items-center gap-3 text-xs text-neutral-400"},
+                            "Últimos 30 días · hasta 8 pedidos",
+                            React.createElement("i",{className:"fas fa-chevron-down transition-transform group-open:rotate-180","aria-hidden":true}))),
+                    React.createElement("div",{className:"grid gap-2 mt-3"},
                         adminOrderLedger.filter(o=>Number.isFinite(Date.parse(o.date||o.createdAt||''))&&
                             Date.parse(o.date||o.createdAt||'')>=Date.now()-30*24*60*60*1000).slice(0,8).map(o=>
                             React.createElement("button",{key:o.id,type:"button",onClick:()=>openOrderFromQueue(o),
