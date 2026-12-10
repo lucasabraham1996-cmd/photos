@@ -2861,7 +2861,7 @@ const LS_SHARED_STATE_KEY = "la_shared_admin_state_v2";
 const LS_BANNERS_KEY = "la_banner_settings_v1";
 const LS_INTRO_KEY = "la_purchase_intro_seen_v2";
 const PHOTOS_PER_PAGE = 70;
-const APP_VERSION = "v145-orders-checkout-stories";
+const APP_VERSION = "v151-order-rejection-persistence";
 const LS_ALBUM_CACHE_META_KEY = "la_album_cache_meta_v1";
 const ALBUM_CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 12;
 const FIRESTORE_FREE_DAILY_LIMITS = {
@@ -3542,7 +3542,7 @@ function legacyOrderCollections() {
 const LAOrderStorage = (() => {
   const MAX_INLINE = 180000;
   const PART_LENGTH = 60000;
-  const mutable = new Set(['delivered','rejected','status','paid','updatedAt','deliveredAt','rejectedAt','resolvedAt','cancelledAt']);
+  const mutable = new Set(['delivered','rejected','cancelled','status','paid','updatedAt','deliveredAt','rejectedAt','resolvedAt','cancelledAt','decisionAt','estado']);
   const internal = new Set(['storageVersion','payloadMode','payloadHash','payloadLength','payloadChunkCount','itemCount','storageIncomplete','_firebasePath','appVersion','compactTransport']);
   const bytes = s => new TextEncoder().encode(s).length;
   function hash(s) { let h=2166136261; for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)} return (h>>>0).toString(16).padStart(8,'0') + '-' + s.length; }
@@ -3733,6 +3733,22 @@ function normalizeOrderCode(v) {
         .replace(/[^A-Z0-9]/g, "");
 }
 function sameOrderCode(a, b) { return normalizeOrderCode(a) === normalizeOrderCode(b); }
+function orderFlag(v){return v===true||['true','si','sí','1'].includes(String(v??'').toLowerCase());}
+function orderDecision(o){
+    const status=String(o?.status||o?.estado||'').toLowerCase().trim();
+    if(orderFlag(o?.rejected)||orderFlag(o?.cancelled)||['rechazado','rejected','cancelado','cancelled','anulado','no pagado','no_pagado'].includes(status))return 'rejected';
+    if(orderFlag(o?.delivered)||['entregado','cargado_y_entregado','delivered'].includes(status))return 'delivered';
+    return 'pending';
+}
+function orderDecisionTime(o){
+    return Math.max(0,...['decisionAt','resolvedAt','rejectedAt','deliveredAt','cancelledAt'].map(k=>Date.parse(o?.[k]||'')||0));
+}
+function orderDecisionFields(o){
+    const decision=orderDecision(o);
+    return {delivered:decision==='delivered',rejected:decision==='rejected',cancelled:decision==='rejected',
+        ...(decision==='pending'&&!o.decisionAt?{}:{status:decision==='rejected'?'rechazado':decision==='delivered'?'entregado':'pendiente',estado:decision==='rejected'?'rechazado':decision==='delivered'?'entregado':'pendiente'}),
+        ...Object.fromEntries(['decisionAt','resolvedAt','rejectedAt','deliveredAt','cancelledAt'].filter(k=>o[k]!==undefined).map(k=>[k,o[k]]))};
+}
 function mergeOrders(...lists) {
     const map = new Map();
     lists.flat().filter(Boolean).forEach(order => {
@@ -3741,7 +3757,11 @@ function mergeOrders(...lists) {
         if (!key)
             return;
         const current = map.get(key) || {};
-        map.set(key, { ...current, ...order, id: order.id || current.id, items: order.items || current.items || [], delivered: (_b = (_a = order.delivered) !== null && _a !== void 0 ? _a : current.delivered) !== null && _b !== void 0 ? _b : false });
+        const ct=orderDecisionTime(current), nt=orderDecisionTime(order);
+        const cResolved=orderDecision(current)!=='pending', nResolved=orderDecision(order)!=='pending';
+        const winner=ct>nt?current:nt>ct?order:cResolved&&!nResolved?current:order;
+        const state=(ct||nt||cResolved||nResolved)?orderDecisionFields(winner):{};
+        map.set(key,{...current,...order,...state,id:order.id||current.id,items:order.items?.length?order.items:current.items||order.items||[]});
     });
     return Array.from(map.values()).sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
 }
@@ -6610,6 +6630,8 @@ function App() {
     useEffect(()=>{try{localStorage.setItem('LA_ADMIN_WORKFLOW_TAGS_V1',JSON.stringify(adminWorkflowTags));}catch(_e){}},[adminWorkflowTags]);
     const [adminLedgerVisibleLimit,setAdminLedgerVisibleLimit]=useState(30);
     const [adminOrdersReady,setAdminOrdersReady]=useState(false);
+    const [bulkRejectProgress,setBulkRejectProgress]=useState(null);
+    const bulkRejectBusy=useRef(false);
     const [adminOrdersLastUpdatedAt,setAdminOrdersLastUpdatedAt]=useState('');
     const [adminOrdersLoadWarning,setAdminOrdersLoadWarning]=useState('');
     const [adminLedgerSearch,setAdminLedgerSearch] = useState('');
@@ -7902,8 +7924,10 @@ ${clone.outerHTML}`;
     const adminOrderState=o=>{
         if(!o)return 'pending';
         const status=String(o.status||'').toLowerCase();
-        if(o.cancelled||o.rejected||['cancelado','anulado','rechazado'].includes(status))return 'cancelled';
+        if(o.paid===true||String(o.paymentStatus||'').toLowerCase()==='accredited')return 'paid';
         if(o.manualPaymentConfirmedAt&&adminOrderChannel(o)==='whatsapp')return 'manual_paid';
+        if(orderDecision(o)==='rejected')return 'cancelled';
+        if(orderDecision(o)==='delivered')return 'delivered';
         if(o.paymentStatus==='agreed'&&adminOrderChannel(o)==='whatsapp')return 'agreed';
         if(adminOrderChannel(o)==='mercadopago'&&(o.paid===true||String(o.paymentStatus||'').toLowerCase()==='accredited'))return 'paid';
         if(o.adminCreated&&adminOrderChannel(o)==='whatsapp')return 'pending';
@@ -7914,7 +7938,7 @@ ${clone.outerHTML}`;
         paid:'PAGADO',manual_paid:'Pagado por otro medio',
         agreed:'Pago acordado, pendiente',
         whatsapp:'Consulta por WhatsApp iniciada',
-        cancelled:'Cancelado / anulado',pending:'Pendiente de pago'
+        cancelled:'Rechazado / cancelado',delivered:'Entregado',pending:'Pendiente de pago'
     })[adminOrderState(o)]||'Pendiente';
     const adminTodayOrders = adminOrderLedger.filter(o=>isSameLocalDate(o.date||o.createdAt));
     const adminOverview=useMemo(()=>{
@@ -7943,7 +7967,7 @@ ${clone.outerHTML}`;
                 (adminLedgerFilter==='preparing'&&workflowStageForOrder(o)==='preparing')||
                 (adminLedgerFilter==='claims'&&workflowStageForOrder(o)==='claims')||
                 (adminLedgerFilter==='whatsapp'&&channel==='whatsapp')||
-                state===adminLedgerFilter;
+                (adminLedgerFilter==='pending'&&['pending','agreed'].includes(state))||state===adminLedgerFilter;
             const dateOk=!adminLedgerDate||String(o.date||o.createdAt||'').slice(0,10)===adminLedgerDate;
             const items=Array.isArray(o.items)?o.items:[];
             const haystack=[o.id,o.customerName,o.phone,o.albumName,o.mpOrderId,
@@ -7997,7 +8021,7 @@ ${clone.outerHTML}`;
     const unseenAdminOrders = useMemo(() => adminOrderLedger.filter(o => {
         const id = normalizeOrderCode(o && o.id);
         const ts = Date.parse((o && o.date) || 0);
-        return (CLUB_ENABLED || !isClubRecord(o)) && id && Number.isFinite(ts) && ts >= ADMIN_NOTIFICATION_START && !isTruthyStatus(o.delivered) && !isTruthyStatus(o.rejected) && !adminReviewedIds.includes(id);
+        return (CLUB_ENABLED || !isClubRecord(o)) && id && Number.isFinite(ts) && ts >= ADMIN_NOTIFICATION_START && !isResolvedOrder(o) && !adminReviewedIds.includes(id);
     }).sort((a,b) => new Date(b.date || 0) - new Date(a.date || 0)), [adminOrderLedger, adminReviewedIds]);
     const unseenAdminBookingRequests = useMemo(() => (adminBookingRequests || []).filter(b => b && b.id && b.requestSource === 'public' && b.status === 'pendiente' && !adminReviewedBookingIds.includes(String(b.id))).sort((a,b) => new Date(b.createdAt || b.updatedAt || 0) - new Date(a.createdAt || a.updatedAt || 0)), [adminBookingRequests, adminReviewedBookingIds]);
     const unseenAdminTotal = unseenAdminOrders.length + unseenAdminBookingRequests.length + adminReminderDueCount;
@@ -9709,33 +9733,80 @@ En breve te las preparo y te las envío por acá 😊
                 input.focus();
         }, 80);
     }
-    function setOrderDecisionAndClose(order, decision) {
-        if (!(order === null || order === void 0 ? void 0 : order.id)) return;
-        if (!CLUB_ENABLED && isClubRecord(order)) return;
-        const now = new Date().toISOString();
-        const partial = decision === 'delivered'
-            ? { delivered: true, rejected: false, status: 'entregado', deliveredAt: now, resolvedAt: now }
-            : decision === 'rejected'
-                ? { delivered: false, rejected: true, status: 'rechazado', rejectedAt: now, resolvedAt: now }
-                : { delivered: false, rejected: false, status: 'pendiente', deliveredAt: '', rejectedAt: '', resolvedAt: '' };
-        if (!CLUB_ENABLED && decision === 'delivered' && !isTruthyStatus(order.delivered)) partial.wantsPoints = false;
-        const updatedOrder = { ...order, ...partial, id: order.id };
-        const localNext = mergeOrders(readLocalOrders(), orders, [updatedOrder]);
-        saveLocalOrders(localNext);
-        setOrders(localNext);
-        const resolvedCode = normalizeOrderCode(order.id);
-        setAdminResolvedIds(prev => decision === 'pending' ? prev.filter(id => id !== resolvedCode) : (prev.includes(resolvedCode) ? prev : [...prev, resolvedCode].slice(-1500)));
-        clearOrderBox();
-        focusOrderInput();
-        setAdminMessage(decision === 'delivered' ? 'Pedido marcado como cargado y entregado. Se quitó de la cola.' : decision === 'rejected' ? 'Pedido marcado como rechazado. Se quitó de la cola.' : 'Pedido reabierto como pendiente y volvió a la cola.');
-        Promise.allSettled([
-            apiAction({ action: 'updateOrder', orderId: order.id, delivered: String(partial.delivered), rejected: String(partial.rejected), status: partial.status, decision }),
-            apiAction({ action: 'createOrder', order: JSON.stringify(updatedOrder) }),
-            sessionStorage.getItem('LA_FIRESTORE_QUOTA_EXHAUSTED') !== '1' ? updateOrderFirebase(order.id, partial) : Promise.resolve(false)
-        ]).then(results => {
-            const failed = results.every(r => r.status === 'rejected');
-            if (failed) setAdminMessage(`El pedido ${order.id} cambió en pantalla, pero no pudo sincronizarse. Tocá Actualizar para reintentar.`);
-        }).catch(e => console.warn('No se pudo sincronizar el cambio de pedido.', e));
+    const isRejectableOrder=o=>o&&o.id&&!isClubRecord(o)&&!isResolvedOrder(o)&&!['paid','manual_paid','delivered','cancelled'].includes(adminOrderState(o))&&o.paid!==true&&!['accredited','approved','paid','manual_confirmed'].includes(String(o.paymentStatus||'').toLowerCase());
+    async function persistOrderDecision(order,decision){
+        const now=new Date().toISOString();
+        const partial={delivered:decision==='delivered',rejected:decision==='rejected',cancelled:decision==='rejected',
+            status:decision==='delivered'?'entregado':decision==='rejected'?'rechazado':'pendiente',
+            estado:decision==='delivered'?'entregado':decision==='rejected'?'rechazado':'pendiente',
+            deliveredAt:decision==='delivered'?now:'',rejectedAt:decision==='rejected'?now:'',
+            cancelledAt:decision==='rejected'?now:'',resolvedAt:decision==='pending'?'':now,decisionAt:now};
+        if(!CLUB_ENABLED&&decision==='delivered'&&!isTruthyStatus(order.delivered))partial.wantsPoints=false;
+        const updated={...order,...partial};
+        const expected=decision;
+        const fb=(async()=>{
+            const db=await getFirebaseDb();if(!db)return false;
+            const ref=db.collection(ORDERS_COLLECTION_PATH).doc(firebaseDocId(order.id));
+            // Preserve photos and payment data; MP-only orders need linking fields.
+            const links={};
+            for(const k of ['date','mpCheckoutId','mpOrderId'])if(order[k])links[k]=order[k];
+            const ok=await updateOrderFirebase(order.id,{...links,...partial});
+            if(!ok)return false;
+            const snap=await ref.get({source:'server'});
+            return snap.exists&&orderDecision(snap.data())===expected&&snap.data().decisionAt===now;
+        })();
+        const script=(async()=>{
+            const result=await apiAction({action:'updateOrder',orderId:order.id,delivered:String(partial.delivered),rejected:String(partial.rejected),cancelled:String(partial.cancelled),status:partial.status,decision,decisionAt:now,resolvedAt:partial.resolvedAt});
+            if(!result||result.error||result.ok===false||result.success===false)return false;
+            const check=await apiAction({action:'getOrder',orderId:order.id});
+            return Boolean(check?.order&&sameOrderCode(check.order.id||check.order.orderId,order.id)&&orderDecision(check.order)===expected);
+        })();
+        const results=await Promise.allSettled([orderDeadline(fb,22000),orderDeadline(script,30000)]);
+        if(!results.some(r=>r.status==='fulfilled'&&r.value===true))throw Error('Ninguna fuente confirmó el cambio');
+        // A confirmed decision is immediately reflected in the unified history.
+        saveLocalOrders(mergeOrders(readLocalOrders(),[updated]));
+        setOrders(prev=>mergeOrders(prev,[updated]));
+        const code=normalizeOrderCode(order.id);
+        setAdminResolvedIds(prev=>decision==='pending'?prev.filter(x=>x!==code):Array.from(new Set([...prev,code])).slice(-1500));
+        return updated;
+    }
+    async function setOrderDecisionAndClose(order,decision){
+        if(!admin||!order?.id||(!CLUB_ENABLED&&isClubRecord(order)))return;
+        if(decision==='rejected'&&!isRejectableOrder(order)&&!isClubRecord(order)){
+            setAdminMessage('El pedido ya está resuelto o tiene un pago registrado. No se rechazó.');return;
+        }
+        try{
+            await persistOrderDecision(order,decision);
+            clearOrderBox();focusOrderInput();
+            setAdminMessage(decision==='rejected'?'Pedido rechazado y guardado. Ya no está pendiente.':decision==='delivered'?'Pedido entregado y guardado.':'Pedido reabierto y guardado.');
+        }catch(e){setAdminMessage('No se confirmó el cambio de '+order.id+'. Reintentá; no se dio por guardado.');}
+    }
+    async function rejectAllPendingOrders(){
+        if(!admin||!adminOrdersReady||ordersLoading||bulkRejectBusy.current)return;
+        const targets=adminOrderLedger.filter(o=>['pending','agreed'].includes(adminOrderState(o))&&isRejectableOrder(o));
+        if(!targets.length)return;
+        if(!window.confirm('¿Rechazar '+targets.length+' pedidos pendientes sin pago confirmado? Se conservará el historial y no se modificarán los pedidos pagados ni los cobros.'))return;
+        bulkRejectBusy.current=true;
+        let ok=0,failed=0,skipped=0;
+        setBulkRejectProgress({total:targets.length,ok,failed,skipped,running:true});
+        try{
+            // Fetch a fresh snapshot before the bulk operation; never overwrite a known payment.
+            const latest=await loadOrdersRemote();
+            if(!window.LA_LAST_ORDER_LOAD?.firebase||!window.LA_LAST_ORDER_LOAD?.script)throw Error('No respondieron las dos fuentes de pedidos');
+            const fresh=new Map(latest.map(o=>[normalizeOrderCode(o.id),o]));
+            for(let i=0;i<targets.length;i+=4){
+                await Promise.all(targets.slice(i,i+4).map(async original=>{
+                    const current=mergeOrders([original],[fresh.get(normalizeOrderCode(original.id))])[0];
+                    if(!isRejectableOrder(current)){skipped++;return;}
+                    try{await persistOrderDecision(current,'rejected');ok++}catch(e){failed++}
+                }));
+                setBulkRejectProgress({total:targets.length,ok,failed,skipped,running:true});
+            }
+        }catch(e){failed=targets.length-ok-skipped;}
+        finally{
+            bulkRejectBusy.current=false;
+            setBulkRejectProgress({total:targets.length,ok,failed,skipped,running:false});
+        }
     }
     function openOrderFromQueue(order) {
         if (!(order === null || order === void 0 ? void 0 : order.id))
@@ -10322,6 +10393,9 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                 React.createElement("p",{className:"text-xs text-neutral-400 mb-3"},adminOrderLedger.length+" pedidos disponibles · "+adminFilteredLedger.length+" coincidencias"+(mpAdminOrdersHasMore?" · más ventas MP por recuperar":"")+"."),
                 mpAdminOrdersError&&React.createElement("p",{role:"alert",className:"text-xs text-amber-200 mb-3"},mpAdminOrdersError),
                 mpAdminOrdersHasMore&&React.createElement("button",{type:"button",onClick:()=>fetchMpAdminOrders(true),className:"mb-3 px-4 py-2 rounded-xl bg-neutral-700 text-white text-xs font-bold"},"Recuperar más órdenes"),
+                React.createElement('div',{className:'flex flex-wrap items-center gap-3 mb-3'},
+                    React.createElement('button',{type:'button',disabled:!adminOrdersReady||ordersLoading||bulkRejectProgress?.running||!adminOrderLedger.some(o=>['pending','agreed'].includes(adminOrderState(o))&&isRejectableOrder(o)),onClick:rejectAllPendingOrders,className:'px-4 py-2.5 rounded-xl bg-red-600 text-white font-black text-sm disabled:opacity-50'},bulkRejectProgress?.running?'Rechazando pedidos…':'Rechazar todos los pendientes'),
+                    bulkRejectProgress&&React.createElement('p',{role:'status',className:'text-sm text-neutral-200'},bulkRejectProgress.ok+' de '+bulkRejectProgress.total+' rechazados y confirmados · '+bulkRejectProgress.failed+' sin confirmar · '+bulkRejectProgress.skipped+' omitidos')),
                 React.createElement('div',{className:'la-ops-stage-board'},
                     [['pending','Pendientes'],['paid','Pagados'],['preparing','En preparación'],['delivered','Entregados'],['claims','Reclamos']].map(([value,label])=>{
                         const num=adminOrderLedger.filter(o=>
