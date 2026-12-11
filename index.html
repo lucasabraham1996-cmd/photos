@@ -4370,23 +4370,37 @@ async function mergeCordobaCup(data, force = false) {
     if (!data || !Array.isArray(data.albums)) return data;
     const name = 'Córdoba Cup';
     const match = a => norm(a.name || a.album || a.title) === 'cordoba_cup';
+    const count = a => (a?.rows || []).filter(r => looksLikeImageUrl(pick(r,['Url preview','URL','Enlace','Link'])) && pick(r,['Nombre de foto','Nombre','Archivo'])).length;
+    const stamp = force ? Date.now() : Math.floor(Date.now()/300000);
+    let current = data.albums.find(match);
+    for (const url of ['/match-cordoba-cup.json?v='+stamp,'https://raw.githubusercontent.com/lucasabraham1996-cmd/photos/main/match-cordoba-cup.json?v='+stamp]) {
+        try {
+            const res = await fetch(url,{cache:force?'no-store':'no-cache'});
+            if (!res.ok) continue;
+            const backup = await res.json();
+            if (match(backup) && count(backup)>0) {
+                if (!current || count(backup)>count(current)) current=backup;
+                break;
+            }
+        } catch(e) { console.warn('No se pudo cargar el respaldo de Córdoba Cup',e); }
+    }
+    const result = cup => cup ? {...data,albums:[cup,...data.albums.filter(a=>!match(a))]} : data;
     try {
         const live = await gvizJsonpForFirstSheet(4500, {force, gid:'2026121101', spreadsheetId:'1peZ5Mf2T_3H1n9UOts7H2u9XQ_osMOgT3mg1Ax7VBaE'});
         const rows = live.albums?.[0]?.rows;
         if (!Array.isArray(rows) || !rows.length || !pick(rows[0], ['Tit'])) throw new Error('Respuesta incompleta de la hoja Córdoba Cup');
-        return {...data, albums:[{name,rows,hidden:false}, ...data.albums.filter(a=>!match(a))]};
-    } catch(e) {
-        console.warn('Lectura directa de Córdoba Cup no disponible; se conserva el respaldo.',e);
-    }
-    // Si la hoja no está publicada por GViz, usar la fuente principal ya configurada.
+        const cup={name,rows,hidden:false};
+        if(count(cup)>0 && count(cup)>=count(current)) return result(cup);
+    } catch(e) { console.warn('Lectura directa de Córdoba Cup no disponible; se conserva el respaldo.',e); }
+    if (current && !force) return result(current);
     if (APPS_SCRIPT_URL && APPS_SCRIPT_URL.trim()) {
         try {
             const live = await jsonp(APPS_SCRIPT_URL.trim(), 10000, {force});
             const cup = live?.albums?.find(a=>match(a)&&Array.isArray(a.rows));
-            if (cup) return {...data, albums:[cup,...data.albums.filter(a=>!match(a))]};
+            if (cup && count(cup)>0 && count(cup)>=count(current)) return result(cup);
         } catch(e) { console.warn('No se pudo actualizar Córdoba Cup desde Apps Script',e); }
     }
-    return data;
+    return result(current);
 }
 async function fetchGalleryData({ force = false } = {}) {
     let snapshotError = null;
@@ -4407,7 +4421,7 @@ async function fetchGalleryData({ force = false } = {}) {
         const data = await jsonp(APPS_SCRIPT_URL.trim(), force ? 38000 : 18000, { force });
         if (!data || data.ok === false || data.error || !Array.isArray(data.albums) || !data.albums.length)
             throw new Error((data && data.error) || 'La fuente principal no devolvió álbumes válidos');
-        return await mergeFinalAllBoysCarlosPaz(await mergeAllBoysClosingEvent(data, force), force);
+        return await mergeCordobaCup(await mergeFinalAllBoysCarlosPaz(await mergeAllBoysClosingEvent(data, force), force), force);
     }
     throw snapshotError || new Error('No respondió ninguna fuente de galería');
 }
