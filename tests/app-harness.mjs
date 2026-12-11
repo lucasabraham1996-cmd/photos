@@ -29,11 +29,11 @@ export function appHarness(overrides = {}) {
       if (!(name in state)) state[name] = typeof initial === 'function' ? initial() : initial;
       return [state[name], value => { state[name] = typeof value === 'function' ? value(state[name]) : value; }];
     },
-    useMemo: fn => fn(), useEffect: fn => effects.push(fn),
+    useMemo: fn => fn(), useEffect: fn => effects.push(fn), useLayoutEffect: fn => effects.push(fn),
     useRef(value) { const index = refCursor++; return refs[index] || (refs[index] = { current: value }); }
   };
   const document = {
-    head: { appendChild() {} }, body: { appendChild() {} }, hidden: false,
+    head: { appendChild() {} }, body: { appendChild() {}, style: {} }, documentElement: {setAttribute() {}, removeAttribute() {}}, hidden: false,
     getElementById() { return null; }, querySelector() { return null; },
     querySelectorAll() { return []; }, addEventListener() {}, removeEventListener() {},
     createElement() { return { style: {}, getContext() { return null; }, setAttribute() {}, appendChild() {} }; }
