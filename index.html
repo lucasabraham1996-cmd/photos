@@ -4365,6 +4365,29 @@ async function mergeFinalAllBoysCarlosPaz(data, force = false) {
     }
     return data;
 }
+// La Copa usa su pestaña propia: leerla en vivo aunque el respaldo público todavía no la incluya.
+async function mergeCordobaCup(data, force = false) {
+    if (!data || !Array.isArray(data.albums)) return data;
+    const name = 'Córdoba Cup';
+    const match = a => norm(a.name || a.album || a.title) === 'cordoba_cup';
+    try {
+        const live = await gvizJsonpForFirstSheet(4500, {force, gid:'2026121101', spreadsheetId:'1peZ5Mf2T_3H1n9UOts7H2u9XQ_osMOgT3mg1Ax7VBaE'});
+        const rows = live.albums?.[0]?.rows;
+        if (!Array.isArray(rows) || !rows.length || !pick(rows[0], ['Tit'])) throw new Error('Respuesta incompleta de la hoja Córdoba Cup');
+        return {...data, albums:[{name,rows,hidden:false}, ...data.albums.filter(a=>!match(a))]};
+    } catch(e) {
+        console.warn('Lectura directa de Córdoba Cup no disponible; se conserva el respaldo.',e);
+    }
+    // Si la hoja no está publicada por GViz, usar la fuente principal ya configurada.
+    if (APPS_SCRIPT_URL && APPS_SCRIPT_URL.trim()) {
+        try {
+            const live = await jsonp(APPS_SCRIPT_URL.trim(), 10000, {force});
+            const cup = live?.albums?.find(a=>match(a)&&Array.isArray(a.rows));
+            if (cup) return {...data, albums:[cup,...data.albums.filter(a=>!match(a))]};
+        } catch(e) { console.warn('No se pudo actualizar Córdoba Cup desde Apps Script',e); }
+    }
+    return data;
+}
 async function fetchGalleryData({ force = false } = {}) {
     let snapshotError = null;
     try {
@@ -4374,7 +4397,7 @@ async function fetchGalleryData({ force = false } = {}) {
         const data = await response.json();
         if (!data || data.ok === false || !Array.isArray(data.albums) || !data.albums.length)
             throw new Error('El respaldo de la galería está vacío o no es válido');
-        return await mergeFinalAllBoysCarlosPaz(await mergeAllBoysClosingEvent(data, force), force);
+        return await mergeCordobaCup(await mergeFinalAllBoysCarlosPaz(await mergeAllBoysClosingEvent(data, force), force), force);
     }
     catch (e) {
         snapshotError = e;
@@ -4393,7 +4416,7 @@ function parseGvizTable(obj) {
     const cols = (obj && obj.table && obj.table.cols ? obj.table.cols : []).map(c => c.label || c.id || "");
     const rows = (obj && obj.table && obj.table.rows ? obj.table.rows : []).map(r => {
         const out = {};
-        (r.c || []).forEach((c, i) => out[cols[i] || `Col ${i + 1}`] = c && c.v !== undefined ? c.v : "");
+        (r.c || []).forEach((c, i) => out[cols[i] || `Col ${i + 1}`] = c && c.v !== undefined ? (/^(fecha|date)$/i.test(cols[i]||"") && c.f ? c.f : c.v) : "");
         return out;
     });
     return { ok: true, albums: [{ name: "Álbum", rows }] };
@@ -4403,7 +4426,7 @@ function gvizJsonpForFirstSheet(timeoutMs = 7500, options = {}) {
         const cb = "gviz_cb_" + Date.now() + "_" + Math.random().toString(36).slice(2);
         let done = false;
         const script = document.createElement("script");
-        const base = FALLBACK_PUBLISHED_SHEET_URL.replace(/\/pub\?output=csv/i, '/gviz/tq');
+        const base = options.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${options.spreadsheetId}/gviz/tq?gid=${encodeURIComponent(options.gid)}&headers=1&range=A1:L` : FALLBACK_PUBLISHED_SHEET_URL.replace(/\/pub\?output=csv/i, '/gviz/tq');
         const sep = base.includes('?') ? '&' : '?';
         const cleanup = (mode) => {
             try { script.remove(); } catch (e) { }
@@ -5162,6 +5185,7 @@ function normalizeAlbums(data) {
         const subAlbumName = /^(escuelita|participando)$/i.test(originalSubAlbumName) ? 'Escuelita' : originalSubAlbumName;
         const rawRows = sheet.rows || sheet.photos || sheet.data || [];
         const eventSheet = /^Evento\s*\|\s*/i.test(albumBaseName);
+        const cupSheet = norm(albumBaseName) === 'cordoba_cup';
         const teamEntries = eventSheet ? [] : resolveAlbumTeams(sheet, rawRows, albumBaseName);
         const teamColors = teamEntries.map(t => t.color).filter(Boolean);
         const teamLogo = (teamEntries[0] && teamEntries[0].logo) || '';
@@ -5170,7 +5194,7 @@ function normalizeAlbums(data) {
         const dateTs = getAlbumDateFromRows(rawRows);
         const publishedTs = parseAlbumDate(sheet.publishedAt || sheet.published_at || (eventSheet ? pick(metaRow,['Fecha de publicación','Fecha publicacion']) : '') || '') || 0;
         const dateKey = dateTs ? String(dateTs) : 'sin_fecha';
-        const albumId = eventSheet ? `${norm(albumBaseName)}_${norm(originalSubAlbumName)||'general'}` : `${norm(albumBaseName) || `album_${idx + 1}`}_${dateKey}`;
+        const albumId = cupSheet ? 'cordoba_cup_2026' : eventSheet ? `${norm(albumBaseName)}_${norm(originalSubAlbumName)||'general'}` : `${norm(albumBaseName) || `album_${idx + 1}`}_${dateKey}`;
         const isEvent = /^Evento\s*\|\s*/i.test(albumBaseName);
         const albumName = isEvent ? albumBaseName.replace(/^Evento\s*\|\s*/i,'').trim() : albumBaseName;
         const subAlbumId = `${albumId}_${norm(originalSubAlbumName) || 'general'}`;
@@ -5183,9 +5207,13 @@ function normalizeAlbums(data) {
             if (rowLeadValue && usedMetaValues.has(String(rowLeadValue).trim()))
                 return null;
             const eventGrade = eventSheet ? (pick(row,['Grado','Curso','División']) || 'Sin clasificar') : '';
-            const rawUrl = eventSheet ? pick(row,['Url preview','URL','Enlace','Link']) : findAnyImageUrl(row);
-            if(eventSheet && (!looksLikeImageUrl(rawUrl)||!pick(row,['Nombre de foto','Nombre','Archivo']))) return null;
-            const eventSubId = eventSheet ? albumId+'_grado_'+(norm(eventGrade)||'sin_clasificar') : subAlbumId;
+            const rawUrl = (eventSheet || cupSheet) ? pick(row,['Url preview','URL','Enlace','Link']) : findAnyImageUrl(row);
+            if((eventSheet || cupSheet) && (!looksLikeImageUrl(rawUrl)||!pick(row,['Nombre de foto','Nombre','Archivo']))) return null;
+            const cupDate = cupSheet ? (parseAlbumDate(pick(row,['Fecha','Date','Día'])) || parseAlbumDate(pick(metaRow,['Fecha','Date','Día'])) || 0) : 0;
+            const cupCategory = cupSheet ? pick(row,['Categoría','Categoria','División','Clase']) : '';
+            const cupDateName = cupDate ? new Intl.DateTimeFormat('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(cupDate)) : 'Sin fecha';
+            const cupSubName = cupDateName + (cupCategory ? ' · '+cupCategory : '');
+            const eventSubId = cupSheet ? albumId+'_fecha_'+(cupDate ? cupDate : 'sin_fecha')+'_'+(norm(cupCategory)||'general') : eventSheet ? albumId+'_grado_'+(norm(eventGrade)||'sin_clasificar') : subAlbumId;
             const url = toImgUrl(rawUrl, 420);
             const fullUrl = toImgUrl(rawUrl, 1600);
             if (!url)
@@ -5195,11 +5223,12 @@ function normalizeAlbums(data) {
             const promoEntries = parsePhotoPromotions(pick(row, ["promociones", "promocion", "promoción"]));
             if(eventSheet&&norm(albumName).includes('aeronautica_argentina')&&norm(originalSubAlbumName)==='turno_tarde')for(const p of parsePhotoPromotions('CONOCIDOSAERO50%; FAMILIAAERO100%'))if(!promoEntries.some(x=>x.code===p.code))promoEntries.push(p);
             return {
-                id: eventSheet ? `${albumId}_foto_${extractDriveId(rawUrl)||i+1}` : `${subAlbumId}_${i + 1}`,
+                id: (eventSheet || cupSheet) ? `${albumId}_foto_${extractDriveId(rawUrl)||i+1}` : `${subAlbumId}_${i + 1}`,
                 albumId,
                 albumName,
                 subAlbumId:eventSubId,
-                subAlbumName: eventSheet ? eventGrade : (subAlbumName || 'Galería'),
+                subAlbumName: cupSheet ? cupSubName : eventSheet ? eventGrade : (subAlbumName || 'Galería'),
+                ...(cupSheet ? {cupDate} : {}),
                 sourceSheetName: sheetName,
                 index: i,
                 name,
@@ -5225,11 +5254,12 @@ function normalizeAlbums(data) {
         const metaPriority = norm(subAlbumName).includes('primera') || norm(sheetName).includes('primera') ? 2 : ((teamEntries || []).some(t => String((t && t.name) || '').trim() || String((t && t.logo) || '').trim() || String((t && t.color) || '').trim()) ? 1 : 0);
         return { id: albumId, name: albumName, isEvent, eventShift: isEvent ? originalSubAlbumName : '', eventLogo:isEvent ? (toImgUrl(pick(metaRow,['Escudo del evento','Logo del evento']),600) || (norm(albumName).includes('aeronautica_argentina') ? 'https://drive.google.com/thumbnail?id=174i0y00Oy9yxW3Vj1GghFHbaFCLHkp2b&sz=w600' : '')) : '', sourceName: sheetName, subAlbumName: subAlbumName || 'Galería', subAlbumId, photos, cover: coverPhoto ? coverPhoto.url : "", coverPriority, fullPrice, dateTs, publishedTs, dateLabel: formatAlbumDate(dateTs), archived, teamColors, teamLogo, teamNames, teamEntries, metaPriority };
     }).filter(a => a.photos.length > 0).flatMap(item=>{
-        if(!item.isEvent)return [item];
+        const cup = item.id === 'cordoba_cup_2026';
+        if(!item.isEvent&&!cup)return [item];
         const grades=new Map();
         item.photos.forEach(photo=>{
             const key=photo.subAlbumId;
-            if(!grades.has(key))grades.set(key,{...item,subAlbumId:key,subAlbumName:photo.subAlbumName,photos:[],cover:'',coverPriority:0});
+            if(!grades.has(key))grades.set(key,{...item,subAlbumId:key,subAlbumName:photo.subAlbumName,photos:[],cover:'',coverPriority:0,...(cup?{dateTs:photo.cupDate,dateLabel:formatAlbumDate(photo.cupDate)}:{})});
             const group=grades.get(key);
             group.photos.push(photo);
             if(!group.cover||photo.isCover){group.cover=photo.url;group.coverPriority=photo.isCover?100:0;}
@@ -5268,7 +5298,15 @@ function normalizeAlbums(data) {
             current.cover = current.cover || sa.cover;
             merged.set(sa.id, current);
         });
-        album.subalbums = album.isEvent ? Array.from(merged.values()).sort((a,b)=>(a.name==='Sin clasificar')-(b.name==='Sin clasificar')||a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'})) : sortSubAlbums(Array.from(merged.values()));
+        album.subalbums = album.id === 'cordoba_cup_2026'
+            ? Array.from(merged.values()).sort((a,b)=>(b.dateTs||0)-(a.dateTs||0)||a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'}))
+            : album.isEvent ? Array.from(merged.values()).sort((a,b)=>(a.name==='Sin clasificar')-(b.name==='Sin clasificar')||a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'})) : sortSubAlbums(Array.from(merged.values()));
+        if(album.id==='cordoba_cup_2026'){
+            const dates=album.subalbums.map(sa=>sa.dateTs).filter(Boolean);
+            album.dateTs=dates.length?Math.max(...dates):0;
+            const first=dates.length?Math.min(...dates):0;
+            album.dateLabel=first&&first!==album.dateTs?formatAlbumDate(first)+' – '+formatAlbumDate(album.dateTs):formatAlbumDate(album.dateTs);
+        }
         return album;
     }).filter(a => a.photos.length > 0);
 }
