@@ -452,7 +452,9 @@ test('El bundle para el editor se comporta igual y conserva rutas del piloto',()
   assert.equal((await f.request('/api/basket-checkout',{},{},'POST',bundleWorker)).status,401);
 }));
 test('Compra pública admite una letra y un dígito, pero no datos vacíos',()=>withFixture(async f=>{
+  const verified=await f.create();await f.download(verified);f.paid(verified);await f.notify(verified);await (await f.download(verified)).arrayBuffer();
   f.env.MP_LIVE_MODE='public';
+  assert.equal((await (await f.request('/api/payment-config')).json()).public_enabled,true);
   for(const buyer of [{name:'',phone:'1'},{name:'A',phone:''},{name:'123',phone:'1'}]){
     const response=await f.request('/api/live-checkout',f.input(1,{buyer}));
     assert.equal(response.status,400);
