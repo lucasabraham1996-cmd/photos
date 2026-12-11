@@ -215,8 +215,8 @@ async function createCheckout(request, env) {
   if (config.mode === 'validation') requireAdmin(request, env);
   const input = await readJSON(request);
   const buyer = cleanBuyer(input);
-  if (config.mode === 'public' && (buyer.name.split(/\s+/).filter(Boolean).length < 2 || buyer.phone.length < 10))
-    throw new HttpError(400, 'Ingresá nombre, apellido y teléfono antes de pagar');
+  if (config.mode === 'public' && (!/\p{L}/u.test(buyer.name) || !/\d/.test(buyer.phone)))
+    throw new HttpError(400, 'Ingresá al menos una letra en el nombre y un número en el teléfono');
   await ensureBuyerColumns(env);
   if (!UUID.test(String(input.request_id || '')) || !TOKEN.test(String(input.receipt_token || '')))
     throw new HttpError(400, 'Identificador de compra inválido');
