@@ -5224,8 +5224,13 @@ function normalizeAlbums(data) {
             const rawUrl = (eventSheet || cupSheet) ? pick(row,['Url preview','URL','Enlace','Link']) : findAnyImageUrl(row);
             if((eventSheet || cupSheet) && (!looksLikeImageUrl(rawUrl)||!pick(row,['Nombre de foto','Nombre','Archivo']))) return null;
             const cupDate = cupSheet ? (parseAlbumDate(pick(row,['Fecha','Date','Día'])) || parseAlbumDate(pick(metaRow,['Fecha','Date','Día'])) || 0) : 0;
-            const cupCategory = cupSheet ? pick(row,['Categoría','Categoria','División','Clase']) : '';
-            const cupDateName = cupDate ? new Intl.DateTimeFormat('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(cupDate)) : 'Sin fecha';
+            const cupCategoryRaw = cupSheet ? pick(row,['Categoría','Categoria','División','Clase']).trim() : '';
+            const cupCategory = /^(null|undefined|nan|n\/a|-|—)$/i.test(cupCategoryRaw) ? '' : cupCategoryRaw;
+            const cupDateName = cupDate ? (() => {
+                const d = new Date(cupDate);
+                const weekday = new Intl.DateTimeFormat('es-AR',{weekday:'long'}).format(d);
+                return weekday.charAt(0).toUpperCase()+weekday.slice(1)+' '+d.getDate()+'/'+(d.getMonth()+1);
+            })() : 'Sin fecha';
             const cupSubName = cupDateName + (cupCategory ? ' · '+cupCategory : '');
             const eventSubId = cupSheet ? albumId+'_fecha_'+(cupDate ? cupDate : 'sin_fecha')+'_'+(norm(cupCategory)||'general') : eventSheet ? albumId+'_grado_'+(norm(eventGrade)||'sin_clasificar') : subAlbumId;
             const url = toImgUrl(rawUrl, 420);
