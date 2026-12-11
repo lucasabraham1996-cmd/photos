@@ -2810,6 +2810,14 @@ html[data-la-event-theme="light"] .la-event-gallery-page .la-insta-topbar{backgr
 .la-event-gallery-page .la-store-bottom-nav{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}
 }
 </style>
+<style id="la-cordoba-cup-crest">
+/* El escudo oficial conserva sus blancos internos; se recorta únicamente el exterior. */
+img[src*="logo-cordobacup-2025-1.png"]{
+ background:transparent!important;border:0!important;box-shadow:none!important;
+ object-fit:fill!important;
+ clip-path:polygon(0% 9%,2% 4%,5% 1%,10% 0%,90% 0%,96% 2%,99% 6%,100% 11%,99% 18%,97% 23%,94% 26%,94% 32%,88% 29%,85% 52%,80% 65%,73% 77%,69% 83%,67% 90%,63% 95%,57% 99%,50% 100%,44% 99%,38% 96%,34% 92%,32% 87%,32% 83%,26% 76%,20% 67%,15% 56%,12% 43%,11% 30%,7% 31%,3% 29%,1% 25%,0% 19%);
+}
+</style>
 </head>
 <body style="background:#050505;color:#fff;">
   <div id="boot-overlay" style="position:fixed;inset:0;z-index:99999;background:#050505;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;">
@@ -4824,7 +4832,7 @@ function resolveAlbumTeams(sheet, rawRows, albumBaseName) {
     local.color = local.color || '';
     visitante.color = visitante.color || '';
     local.logo = local.logo || '';
-    visitante.logo = visitante.logo || '';
+    visitante.logo = norm(albumBaseName)==='cordoba_cup' ? 'https://torneoscup.com/wp-content/uploads/logo-cordobacup-2025-1.png' : (visitante.logo || '');
     // A4/A5 are display names. Clean any accidental URL/color metadata before rendering.
     local.fullName = parseTeamCell(exactCells.localFullRaw, local.name, 'A4').name || local.name;
     visitante.fullName = parseTeamCell(exactCells.visitorFullRaw, visitante.name, 'A5').name || visitante.name;
@@ -11076,11 +11084,11 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                                 "(",
                                 albumPhotos.length,
                                 " fotos)")),
-                        React.createElement("p", { className: "text-neutral-400 text-sm" }, currentAlbum.isEvent?"Elegí una sección del evento para encontrar tus fotografías.":"Elegí una cobertura dentro del álbum con una vista más visual y profesional. Cada categoría conserva su propio link."),
+                        React.createElement("p", { className: "text-neutral-400 text-sm" }, currentAlbum.isEvent?"Elegí una sección del evento para encontrar tus fotografías.":currentAlbum.id==="cordoba_cup_2026"?"Elegí la fecha para ver las fotografías de esa jornada.":"Elegí una cobertura dentro del álbum con una vista más visual y profesional. Cada categoría conserva su propio link."),
                         currentSubAlbums.length > 0 && React.createElement("div", { className: "subalbum-panel la-category-panel-v10 mt-3" },
                             React.createElement("p", { className: "la-category-heading-v10" },
                                 React.createElement("i", { className:"fas fa-layer-group la-category-heading-icon-v10", "aria-hidden":true }),
-                                currentAlbum.isEvent?"Secciones del evento":"Elegí una categoría"),
+                                currentAlbum.isEvent?"Secciones del evento":currentAlbum.id==="cordoba_cup_2026"?"Elegí una fecha":"Elegí una categoría"),
                             React.createElement("div", {
                                 className: "subalbum-showcase la-category-tabs-v134 la-category-grid-v10",
                                 role:"tablist", "aria-label":currentAlbum.isEvent?"Secciones del evento":"Categorías del partido",
@@ -11116,9 +11124,9 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                                         sa.photos.length,
                                         " fotos")),
                                 React.createElement("div", { className: "subalbum-copy-wrap" },
-                                    React.createElement("i",{className:currentAlbum.isEvent?"fas fa-images la-category-tab-icon":"fas fa-futbol la-category-tab-icon","aria-hidden":true}),
+                                    React.createElement("i",{className:currentAlbum.isEvent?"fas fa-images la-category-tab-icon":currentAlbum.id==="cordoba_cup_2026"?"far fa-calendar la-category-tab-icon":"fas fa-futbol la-category-tab-icon","aria-hidden":true}),
                                     React.createElement("p", { className: "subalbum-copy-title" }, sa.name),
-                                    React.createElement("span",{className:"la-category-tab-count"},(sa.photos||[]).length+" fotos"),
+                                    React.createElement("span",{className:"la-category-tab-count"},(sa.photos||[]).length+((sa.photos||[]).length===1?" foto":" fotos")),
                                     React.createElement("p", { className: "subalbum-copy-meta" },
                                         sa.dateLabel || currentAlbum.dateLabel || 'sin fecha',
                                         currentAlbum.isEvent?" · ver fotos":" · abrir cobertura"))))))),
