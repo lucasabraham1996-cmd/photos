@@ -2882,7 +2882,7 @@ const LS_SHARED_STATE_KEY = "la_shared_admin_state_v2";
 const LS_BANNERS_KEY = "la_banner_settings_v1";
 const LS_INTRO_KEY = "la_purchase_intro_seen_v2";
 const PHOTOS_PER_PAGE = 70;
-const APP_VERSION = "v152-story-social";
+const APP_VERSION = "v153-story-share-payments";
 const LS_ALBUM_CACHE_META_KEY = "la_album_cache_meta_v1";
 const ALBUM_CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 12;
 const FIRESTORE_FREE_DAILY_LIMITS = {
@@ -6612,28 +6612,62 @@ function PremierAlbumStoryViewer({photos,index,albumName,albumId,onClose,onPrevi
         }catch(_){if(currentKey.current===key)setCommentStatus('No se pudo publicar. Volvé a intentar.');}
         finally{setSending(false);}
     };
-    const saveProtected=file=>{
-        const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-        setShareStatus('Imagen protegida guardada. Abrí Instagram y elegila en Tu historia.');
-    };
-    const shareStory=async e=>{
-        e.stopPropagation();if(busyRef.current)return;onHold(true);
+    // Render the protected JPEG before the user taps Share; Web Share requires a fresh user gesture.
+    const prepareShare=async()=>{
         const key=storyPhotoKey;
-        if(shareRef.current&&shareRef.current.key===key){
-            const file=shareRef.current.file;
-            if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-                try{await navigator.share({files:[file]});setShareStatus('Elegí Historia de Instagram si aparece entre las opciones.');}
-                catch(err){if(err.name!=='AbortError')saveProtected(file);}
-            }else saveProtected(file);
-            return;
-        }
-        busyRef.current=true;setShareStatus('Preparando imagen con marcas de agua…');
+        if(!photo||!stageRef.current||busyRef.current||shareRef.current?.key===key)return;
+        const visible=stageRef.current.querySelector('.la-pl-story-image');
+        if(!visible?.naturalWidth)return;
+        busyRef.current=true;
         try{
             const file=await laStoryShareFile(stageRef.current,photo);
             if(currentKey.current!==key)return;
-            shareRef.current={key,file};setShareReady(true);setShareStatus('Imagen lista. Tocá Compartir nuevamente y elegí Instagram.');
-        }catch(err){if(currentKey.current===key)setShareStatus(err.message||'No se pudo preparar la imagen protegida.');}
+            shareRef.current={key,file};setShareReady(true);
+        }catch(err){if(currentKey.current===key)setShareStatus(err.message||'No se pudo preparar la copia protegida.');}
         finally{if(currentKey.current===key)busyRef.current=false;}
+    };
+    useEffect(()=>{
+        const timer=setTimeout(()=>prepareShare(),100);
+        return ()=>clearTimeout(timer);
+    },[storyPhotoKey]);
+    const downloadProtected=file=>{
+        const url=URL.createObjectURL(file),a=document.createElement('a');
+        a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);
+    };
+    const shareStory=async e=>{
+        e.stopPropagation();onHold(true);
+        const key=storyPhotoKey,file=shareRef.current?.key===key?shareRef.current.file:null;
+        if(!file){
+            setShareStatus('Preparando la imagen protegida…');
+            await prepareShare();
+            if(currentKey.current===key&&shareRef.current?.key===key)setShareStatus('Imagen lista. Tocá Compartir historia para abrir las opciones de Instagram.');
+            return;
+        }
+        setShareStatus('');
+        const mobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+        const openInstagram=()=>{
+            if(mobile)window.location.href='instagram://camera';
+        };
+        if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+            try{
+                // Initiate the native share synchronously, before any await.
+                const sharing=navigator.share({files:[file]});
+                // Request a local copy in the same action as well.
+                try{downloadProtected(file);}catch(_){}
+                await sharing;
+                setShareStatus('Si elegiste Instagram, seleccioná Historia. También podés usar la copia descargada.');
+            }catch(err){
+                if(err.name==='AbortError'){setShareStatus('Compartir cancelado.');return;}
+                downloadProtected(file);
+                setShareStatus('Copia protegida descargada. Elegila en Instagram > Tu historia.');
+                openInstagram();
+            }
+        }else{
+            downloadProtected(file);
+            setShareStatus('Copia protegida descargada. Elegila en Instagram > Tu historia.');
+            openInstagram();
+        }
     };
     const toggleStoryReaction=type=>{
         if(!storyPhotoKey)return;
@@ -6695,7 +6729,7 @@ function PremierAlbumStoryViewer({photos,index,albumName,albumId,onClose,onPrevi
                 key:photo.id||index,src:imageUrl,alt:photo.name||'Foto del partido',
                 className:'la-pl-story-image protected-photo',loading:'eager',decoding:'async',
                 style:{width:'100%',height:'100%',maxWidth:'100%',maxHeight:'100%',aspectRatio:'auto',objectFit:'cover',objectPosition:'center center'},
-                draggable:false,onError:e=>retryStoryPhotoImage(e,photo,1200),onContextMenu:e=>e.preventDefault()
+                draggable:false,onLoad:()=>prepareShare(),onError:e=>retryStoryPhotoImage(e,photo,1200),onContextMenu:e=>e.preventDefault()
             }),
             React.createElement('div',{className:'la-pl-story-watermarks','aria-hidden':true},
                 Array.from({length:28},(_,i)=>React.createElement('img',{
@@ -6726,10 +6760,9 @@ function PremierAlbumStoryViewer({photos,index,albumName,albumId,onClose,onPrevi
             React.createElement('div',{className:'la-story-footer-actions la-story-social-actions'},
                 React.createElement('button',{type:'button',className:'la-story-reaction-button'+(storyReaction==='heart'?' active':''),'aria-label':'Enviar lluvia de corazones',onClick:e=>{e.stopPropagation();rain();}},'❤️'),
                 React.createElement('button',{type:'button',className:'la-story-reaction-button','aria-label':'Ver comentarios',onClick:e=>{e.stopPropagation();setCommentsOpen(!commentsOpen);onHold(!commentsOpen);}},React.createElement('i',{className:'far fa-comment'}),React.createElement('small',null,comments.length)),
-                React.createElement('button',{type:'button',className:'la-story-follow la-story-share',onClick:shareStory,'aria-label':'Compartir imagen protegida en Instagram'},React.createElement('i',{className:'fab fa-instagram'}),shareReady?'Compartir ahora':'Compartir historia'),
+                React.createElement('button',{type:'button',className:'la-story-follow la-story-share',onClick:shareStory,'aria-label':'Compartir imagen protegida en Instagram'},React.createElement('i',{className:'fab fa-instagram'}),'Compartir historia'),
                 React.createElement('a',{href:'https://www.instagram.com/lucasabraham.ph',target:'_blank',rel:'noopener noreferrer',className:'la-story-reaction-button','aria-label':'Seguir en Instagram'},React.createElement('i',{className:'fab fa-instagram'}))),
-            (commentStatus||shareStatus)&&React.createElement('div',{className:'la-story-status',role:'status'},shareStatus||commentStatus),
-            shareReady&&React.createElement('button',{type:'button',className:'la-story-save',onClick:e=>{e.stopPropagation();if(shareRef.current)saveProtected(shareRef.current.file);}},'Guardar imagen con marca de agua'))));
+            (commentStatus||shareStatus)&&React.createElement('div',{className:'la-story-status',role:'status'},shareStatus||commentStatus))));
 }
 
 function App() {
