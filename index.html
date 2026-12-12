@@ -5250,7 +5250,7 @@ function normalizeAlbums(data) {
             const eventGrade = eventSheet ? (pick(row,['Grado','Curso','División']) || 'Sin clasificar') : '';
             const rawUrl = (eventSheet || cupSheet) ? pick(row,['Url preview','URL','Enlace','Link']) : findAnyImageUrl(row);
             if((eventSheet || cupSheet) && (!looksLikeImageUrl(rawUrl)||!pick(row,['Nombre de foto','Nombre','Archivo']))) return null;
-            const cupDate = cupSheet ? (parseAlbumDate(pick(row,['Fecha','Date','Día'])) || parseAlbumDate(pick(metaRow,['Fecha','Date','Día'])) || 0) : 0;
+            const cupDate = cupSheet ? (parseAlbumDate(pick(row,['Fecha','Date','Día'])) || 0) : 0;
             const cupCategoryRaw = cupSheet ? pick(row,['Categoría','Categoria','División','Clase']).trim() : '';
             const cupCategory = /^(null|undefined|nan|n\/a|-|—)$/i.test(cupCategoryRaw) ? '' : cupCategoryRaw;
             const cupDateName = cupDate ? (() => {
