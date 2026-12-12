@@ -2831,6 +2831,13 @@ html[data-la-event-theme="light"] .la-event-gallery-page .la-insta-topbar{backgr
 <style id="la-cordoba-cup-crest">
 img[src*="cordoba-cup-transparente.svg"]{background:transparent!important;border:0!important;box-shadow:none!important;object-fit:contain!important;clip-path:none!important}
 </style>
+<style id="la-cup-edits-gold">
+.subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 > .la-category-tab-v134.la-cup-edits-tab{background:linear-gradient(145deg,#503516,#211606)!important;border-color:#aa803c!important;box-shadow:inset 0 1px 0 #fff2bc33,0 5px 18px #0005!important}
+.subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 > .la-category-tab-v134.la-cup-edits-tab.active{background:linear-gradient(145deg,#8c5c17,#4a2d09)!important;border-color:#ffda8a!important;box-shadow:0 0 15px #dca64b44!important}
+.subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 > .la-category-tab-v134.la-cup-edits-tab:hover,.subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 > .la-category-tab-v134.la-cup-edits-tab:focus-visible{border-color:#ffda8a!important;outline-color:#ffda8a!important}
+.subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 > .la-category-tab-v134.la-cup-edits-tab::after{background:#ffcd70!important;box-shadow:0 0 12px #dca64b88!important}
+.subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 > .la-category-tab-v134.la-cup-edits-tab .la-category-tab-icon,.subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 > .la-category-tab-v134.la-cup-edits-tab .subalbum-copy-title,.subalbum-showcase.la-category-tabs-v134.la-category-grid-v10 > .la-category-tab-v134.la-cup-edits-tab .la-category-tab-count{color:#ffe7ad!important}
+</style>
 </head>
 <body style="background:#050505;color:#fff;">
   <div id="boot-overlay" style="position:fixed;inset:0;z-index:99999;background:#050505;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;">
@@ -5250,7 +5257,8 @@ function normalizeAlbums(data) {
             const eventGrade = eventSheet ? (pick(row,['Grado','Curso','División']) || 'Sin clasificar') : '';
             const rawUrl = (eventSheet || cupSheet) ? pick(row,['Url preview','URL','Enlace','Link']) : findAnyImageUrl(row);
             if((eventSheet || cupSheet) && (!looksLikeImageUrl(rawUrl)||!pick(row,['Nombre de foto','Nombre','Archivo']))) return null;
-            const cupDate = cupSheet ? (parseAlbumDate(pick(row,['Fecha','Date','Día'])) || 0) : 0;
+            const cupEdits = cupSheet && [pick(row,['Fecha','Date','Día']),pick(row,['Categoría','Categoria','División','Clase'])].some(v=>norm(v)==='edits');
+            const cupDate = cupSheet && !cupEdits ? (parseAlbumDate(pick(row,['Fecha','Date','Día'])) || 0) : 0;
             const cupCategoryRaw = cupSheet ? pick(row,['Categoría','Categoria','División','Clase']).trim() : '';
             const cupCategory = /^(null|undefined|nan|n\/a|-|—)$/i.test(cupCategoryRaw) ? '' : cupCategoryRaw;
             const cupDateName = cupDate ? (() => {
@@ -5258,8 +5266,8 @@ function normalizeAlbums(data) {
                 const weekday = new Intl.DateTimeFormat('es-AR',{weekday:'long'}).format(d);
                 return weekday.charAt(0).toUpperCase()+weekday.slice(1)+' '+d.getDate()+'/'+(d.getMonth()+1);
             })() : 'Sin fecha';
-            const cupSubName = cupDateName + (cupCategory ? ' · '+cupCategory : '');
-            const eventSubId = cupSheet ? albumId+'_fecha_'+(cupDate ? cupDate : 'sin_fecha')+'_'+(norm(cupCategory)||'general') : eventSheet ? albumId+'_grado_'+(norm(eventGrade)||'sin_clasificar') : subAlbumId;
+            const cupSubName = cupEdits ? 'Edits' : cupDateName + (cupCategory ? ' · '+cupCategory : '');
+            const eventSubId = cupEdits ? albumId+'_edits' : cupSheet ? albumId+'_fecha_'+(cupDate ? cupDate : 'sin_fecha')+'_'+(norm(cupCategory)||'general') : eventSheet ? albumId+'_grado_'+(norm(eventGrade)||'sin_clasificar') : subAlbumId;
             const url = toImgUrl(rawUrl, 420);
             const fullUrl = toImgUrl(rawUrl, 1600);
             if (!url)
@@ -11241,7 +11249,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         currentSubAlbums.length > 0 && React.createElement("div", { className: "subalbum-panel la-category-panel-v10 mt-3" },
                             React.createElement("p", { className: "la-category-heading-v10" },
                                 React.createElement("i", { className:"fas fa-layer-group la-category-heading-icon-v10", "aria-hidden":true }),
-                                currentAlbum.isEvent?"Secciones del evento":currentAlbum.id==="cordoba_cup_2026"?"Elegí una fecha":"Elegí una categoría"),
+                                currentAlbum.isEvent?"Secciones del evento":currentAlbum.id==="cordoba_cup_2026"?"Elegí una fecha o Edits":"Elegí una categoría"),
                             React.createElement("div", {
                                 className: "subalbum-showcase la-category-tabs-v134 la-category-grid-v10",
                                 role:"tablist", "aria-label":currentAlbum.isEvent?"Secciones del evento":"Categorías del partido",
@@ -11267,7 +11275,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                                     tabs[next].focus();
                                     tabs[next].click();
                                 },
-                                className:`subalbum-visual-card la-category-tab-v134 ${activeSubAlbum === sa.id ? 'active' : ''}`
+                                className:`subalbum-visual-card la-category-tab-v134 ${currentAlbum.id==='cordoba_cup_2026' && norm(sa.name)==='edits' ? 'la-cup-edits-tab' : ''} ${activeSubAlbum === sa.id ? 'active' : ''}`
                             },
                                 React.createElement("div", { className: "subalbum-thumb-wrap" },
                                     React.createElement("img", { src: sa.cover || (((sa.photos || [])[0] || {}).url) || currentAlbum.cover, loading: "lazy", decoding: "async", alt: sa.name }),
@@ -11277,7 +11285,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                                         sa.photos.length,
                                         " fotos")),
                                 React.createElement("div", { className: "subalbum-copy-wrap" },
-                                    React.createElement("i",{className:currentAlbum.isEvent?"fas fa-images la-category-tab-icon":currentAlbum.id==="cordoba_cup_2026"?"far fa-calendar la-category-tab-icon":"fas fa-futbol la-category-tab-icon","aria-hidden":true}),
+                                    React.createElement("i",{className:currentAlbum.isEvent?"fas fa-images la-category-tab-icon":currentAlbum.id==="cordoba_cup_2026"?(norm(sa.name)==="edits"?"fas fa-magic la-category-tab-icon":"far fa-calendar la-category-tab-icon"):"fas fa-futbol la-category-tab-icon","aria-hidden":true}),
                                     React.createElement("p", { className: "subalbum-copy-title" }, sa.name),
                                     React.createElement("span",{className:"la-category-tab-count"},(sa.photos||[]).length+((sa.photos||[]).length===1?" foto":" fotos")),
                                     React.createElement("p", { className: "subalbum-copy-meta" },
