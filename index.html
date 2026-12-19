@@ -34,9 +34,9 @@
       const requestedAdmin = location.hash === '#/admin' || (params.has('admin') && params.get('admin') !== '0') || (standalone && savedAdminRoute);
       if (requestedAdmin) {
         if (standalone && savedAdminRoute && location.hash !== '#/admin') location.hash = '#/admin';
-        if (params.get('build') !== 'v136-reminders-cloudflare') {
+        if (params.get('build') !== 'v154-order-sync') {
           params.set('admin','1');
-          params.set('build','v136-reminders-cloudflare');
+          params.set('build','v154-order-sync');
           location.replace(location.pathname + '?' + params.toString() + '#/admin');
         }
       }
@@ -71,7 +71,7 @@
   <meta name="twitter:description" content="Fotos deportivas protegidas · Compra directa por WhatsApp" />
   <meta name="twitter:image" content="https://lucasabrahamph.com/social-preview-la.png?v=106" />
   <title>lucasabraham.ph - Galería de Clientes</title>
-  <meta name="app-version" content="v136-reminders-cloudflare" /><style>html{color-scheme:dark}html,body{margin:0;min-height:100%;background:#050505;color:#fff}#root{min-height:100vh;background:#050505;color:#fff}
+  <meta name="app-version" content="v154-order-sync" /><style>html{color-scheme:dark}html,body{margin:0;min-height:100%;background:#050505;color:#fff}#root{min-height:100vh;background:#050505;color:#fff}
     /* v41: estilo versus moderno para portada y álbum */
     .team-album-reveal{background:linear-gradient(180deg,rgba(3,7,18,.12),rgba(2,6,23,.28))}
     .team-reveal-half{left:12px!important;right:12px!important;width:auto!important;height:33%!important;padding:12px 16px!important;box-shadow:0 16px 36px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.14)!important;border:1px solid rgba(255,255,255,.10)!important;overflow:hidden}
@@ -2889,7 +2889,7 @@ const LS_SHARED_STATE_KEY = "la_shared_admin_state_v2";
 const LS_BANNERS_KEY = "la_banner_settings_v1";
 const LS_INTRO_KEY = "la_purchase_intro_seen_v2";
 const PHOTOS_PER_PAGE = 70;
-const APP_VERSION = "v153-story-share-payments";
+const APP_VERSION = "v154-order-sync";
 const LS_ALBUM_CACHE_META_KEY = "la_album_cache_meta_v1";
 const ALBUM_CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 12;
 const FIRESTORE_FREE_DAILY_LIMITS = {
@@ -3573,6 +3573,14 @@ const LAOrderStorage = (() => {
   const mutable = new Set(['delivered','rejected','cancelled','status','paid','updatedAt','deliveredAt','rejectedAt','resolvedAt','cancelledAt','decisionAt','estado']);
   const internal = new Set(['storageVersion','payloadMode','payloadHash','payloadLength','payloadChunkCount','itemCount','storageIncomplete','_firebasePath','appVersion','compactTransport']);
   const bytes = s => new TextEncoder().encode(s).length;
+  // Firebase puede devolver las claves de los mapas en distinto orden.
+  // Comparar por contenido, sin cambiar los hashes históricos de almacenamiento.
+  function canonical(value) {
+    if(Array.isArray(value))return value.map(canonical);
+    if(value&&typeof value==='object')return Object.fromEntries(Object.keys(value).sort().filter(k=>value[k]!==undefined).map(k=>[k,canonical(value[k])]));
+    return value;
+  }
+  function equivalent(a,b){return JSON.stringify(canonical(payload(a)))===JSON.stringify(canonical(payload(b)));}
   function hash(s) { let h=2166136261; for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)} return (h>>>0).toString(16).padStart(8,'0') + '-' + s.length; }
   function payload(order) { const p={...order}; [...mutable,...internal].forEach(k=>delete p[k]);p.items=Array.isArray(p.items)?p.items:[];p.printedItems=Array.isArray(p.printedItems)?p.printedItems:[];p.printedPhotoIds=Array.isArray(p.printedPhotoIds)?p.printedPhotoIds:[];return p; }
   function split(s) { const parts=[]; for(let i=0;i<s.length;){let end=Math.min(i+PART_LENGTH,s.length);if(end<s.length&&s.charCodeAt(end-1)>=0xD800&&s.charCodeAt(end-1)<=0xDBFF)end++;parts.push(s.slice(i,end));i=end}return parts; }
@@ -3613,10 +3621,10 @@ const LAOrderStorage = (() => {
     const before=await ref.get({source:'server'});
     if(before.exists){
       const old=before.data();
-      if(old.storageVersion===2&&old.payloadHash===prepared.manifest.payloadHash){
+      if(old.storageVersion===2){
         try { const found=await hydrate(ref,old);
-          if(JSON.stringify(payload(found))===JSON.stringify(payload(order)))return true;
-        } catch(e) { /* An interrupted upload is repaired with the same order ID. */ }
+          if(equivalent(found,order))return true;
+        } catch(e) { /* Una carga interrumpida con el mismo hash se puede reparar. */ }
       }
       if(old.storageVersion===2&&old.payloadHash!==prepared.manifest.payloadHash)throw new Error('El código ya pertenece a otro pedido');
       if(old.date&&old.date!==order.date)throw new Error('El código ya pertenece a otro pedido');
@@ -3628,7 +3636,7 @@ const LAOrderStorage = (() => {
     if(before.exists){for(const field of mutable)delete manifest[field];}
     await ref.set(manifest,{merge:true});
     const found=await read(db,path,order.id,key);
-    if(!found||found.payloadHash!==prepared.manifest.payloadHash||JSON.stringify(payload(found))!==JSON.stringify(payload(order)))throw new Error('No se pudo verificar el pedido completo');
+    if(!found||found.payloadHash!==prepared.manifest.payloadHash||!equivalent(found,order))throw new Error('No se pudo verificar el pedido completo');
     return true;
   }
   function verifiedAck(r,id,normalize) {
@@ -3703,9 +3711,12 @@ async function loadOrdersFirebase(limit=160){
     return mergeOrders(all);
 }
 function orderCodeVariants(v) {
-    const clean = normalizeOrderCode(v);
-    const withDash = clean.replace(/^LA(\d+)/, 'LA-$1');
-    return Array.from(new Set([String(v || ''), clean, withDash, '#' + withDash, '#' + clean].filter(Boolean)));
+    const raw=String(v||'').trim().replace(/^#\s*/,'');
+    const clean=normalizeOrderCode(raw);
+    const modern=clean.match(/^LA([A-Z0-9]{8})([A-F0-9]{12})$/);
+    const mp=clean.match(/^LAMP([A-F0-9]{16})$/);
+    const dashed=modern?'LA-'+modern[1]+'-'+modern[2]:mp?'LA-MP-'+mp[1]:clean.replace(/^LA(\d+)$/,'LA-$1');
+    return Array.from(new Set([raw,dashed,clean,'#'+dashed,'#'+clean].filter(Boolean)));
 }
 function findOrderInList(list, code) {
     const q = normalizeOrderCode(code);
@@ -3713,7 +3724,27 @@ function findOrderInList(list, code) {
         return null;
     return (list || []).find(o => normalizeOrderCode((o === null || o === void 0 ? void 0 : o.id) || (o === null || o === void 0 ? void 0 : o.orderId) || (o === null || o === void 0 ? void 0 : o.codigo) || (o === null || o === void 0 ? void 0 : o.code)) === q) || null;
 }
-async function findOrderEverywhere(code){const q=normalizeOrderCode(code);if(!q)return null;try{const db=await getFirebaseDb();if(db){for(const path of [ORDERS_COLLECTION_PATH,...legacyOrderCollections()]){for(const id of orderCodeVariants(q)){const found=await LAOrderStorage.read(db,path,id,firebaseDocId);if(found)return found}}}}catch(e){console.warn('Búsqueda directa Firebase:',e)}try{const r=await apiAction({action:'getOrder',orderId:q});if(r&&r.order&&sameOrderCode(r.order.id||r.order.orderId,q))return r.order}catch(e){}try{const hit=findOrderInList(await loadOrdersRemote(),q);if(hit)return hit}catch(e){}return findOrderInList(mergeOrders(readLocalOrders(),readPendingOrders(),await LAOrderOutbox.all()),q)}
+async function findOrderEverywhere(code){
+    const q=normalizeOrderCode(code);if(!q)return null;
+    try{
+        const db=await getFirebaseDb();
+        if(db){
+            // Los IDs de Firebase usan el código normalizado: una lectura por colección.
+            const results=await Promise.allSettled([ORDERS_COLLECTION_PATH,...legacyOrderCollections()].map(path=>orderDeadline(LAOrderStorage.read(db,path,q,firebaseDocId),8000)));
+            const found=results.find(r=>r.status==='fulfilled'&&r.value);
+            if(found)return found.value;
+        }
+    }catch(e){console.warn('Búsqueda directa Firebase:',e);}
+    try{
+        // Apps Script histórico puede conservar el código con guiones.
+        const variants=orderCodeVariants(code).filter(v=>v&&!v.startsWith('#'));
+        const results=await Promise.allSettled(variants.map(orderId=>orderDeadline(apiAction({action:'getOrder',orderId}),8000)));
+        const found=results.find(r=>r.status==='fulfilled'&&r.value?.order&&sameOrderCode(r.value.order.id||r.value.order.orderId,q));
+        if(found)return found.value.order;
+    }catch(e){}
+    try{const hit=findOrderInList(await loadOrdersRemote(),q);if(hit)return hit}catch(e){}
+    return findOrderInList(mergeOrders(readLocalOrders(),readPendingOrders(),await LAOrderOutbox.all()),q);
+}
 async function updateOrderFirebase(orderId, partial) {
     const db = await getFirebaseDb();
     if (!db)
@@ -3906,6 +3937,8 @@ async function syncPendingOrders(){
     }finally{LA_PENDING_SYNC_RUNNING=false}
 }
 window.addEventListener('online',()=>syncPendingOrders().catch(e=>console.warn('Reintento de pedidos:',e)));
+// En móvil, la aplicación puede suspenderse al cambiar de pantalla. Reintentar al volver.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncPendingOrders().catch(e=>console.warn('Recuperación al volver:',e));});
 setTimeout(()=>syncPendingOrders().catch(e=>console.warn('Recuperación de pedidos:',e)),2000);
 
 function compactOrderForScript(order) {
@@ -7031,6 +7064,7 @@ function App() {
     },[checkoutOpen]);
     const [checkoutSaving, setCheckoutSaving] = useState(false);
     const [albumWhatsappBusy,setAlbumWhatsappBusy] = useState(false);
+    const albumWhatsappOrderRef=useRef({signature:'',order:null});
     const [transferWhatsappBusy,setTransferWhatsappBusy] = useState(false);
     const transferOrderRef=useRef({signature:'',id:''});
     const [transferSyncNotice,setTransferSyncNotice]=useState('');
@@ -9344,8 +9378,8 @@ En breve te las preparo y te las envío por acá 😊
             (manualEventCoupon?'\n\n🎟️ Cupón: '+appliedCoupon.code+' ('+appliedCoupon.percent+'% OFF)'+(amount===0?'\n¿Coordinamos la entrega de las fotos digitales sin cargo?':'\n¿Me pasás tu alias para abonar el importe indicado?'):'\n\n💳 ¿Me pasás tu *alias* para poder hacerte la transferencia? 🙌')+'\n¡Muchas gracias! 😊';
         return 'https://wa.me/'+SELLER_PHONE+'?text='+encodeURIComponent(message);
     };
-    // Abrir el chat sin esperar a Firebase ni Apps Script; el mismo ID evita pedidos duplicados.
-    const startOtherPaymentWhatsapp=()=>{
+    // Confirmar que el pedido se puede recuperar desde otro dispositivo ANTES de salir a WhatsApp.
+    const startOtherPaymentWhatsapp=async()=>{
         if(!selectedPhotos.length||transferWhatsappBusy)return;
         if(!validateCheckoutBuyer())return;
         setTransferWhatsappBusy(true);
@@ -9385,31 +9419,34 @@ En breve te las preparo y te las envío por acá 😊
             saveLocalOrders(mergeOrders(readLocalOrders(),[order]));
             savePendingOrders(mergeOrders(readPendingOrders(),[compactOrderForScript(order)]));
         }catch(err){console.warn('Respaldo de consulta WhatsApp:',err)}
-        setTransferSyncNotice('Pedido '+id+' generado. Enviá el WhatsApp; el registro se sincroniza automáticamente.');
+        setTransferSyncNotice('Registrando el pedido '+id+'… No cierres esta pantalla.');
         try{
-            const opened=window.open(whatsappUrl,'_blank');
-            if(!opened)window.location.assign(whatsappUrl);
-        }catch(err){window.location.assign(whatsappUrl)}
-        saveOrderRemote(order).then(status=>{
-            if(transferOrderRef.current.id!==id)return;
-            setTransferSyncNotice(status&&(status.firebase||status.script)
-                ?'Pedido '+id+' registrado correctamente.'
-                :'Pedido '+id+' pendiente de sincronización. Enviá el WhatsApp para que Lucas tenga el detalle.');
-        }).catch(err=>{
+            const status=await saveOrderRemote(order);
+            if(!status||!(status.firebase||status.script)){
+                setTransferSyncNotice('No se confirmó el guardado del pedido '+id+'. Tus fotos siguen seleccionadas. Tocá el botón para reintentar con el mismo código.');
+                return;
+            }
+            setTransferSyncNotice('Pedido '+id+' registrado correctamente. Abriendo WhatsApp…');
+            // Sin abrir una pestaña antes de guardar: los navegadores móviles suspenden la app.
+            // Si el gesto ya venció, usar la navegación de esta misma pestaña.
+            try{const opened=window.open(whatsappUrl,'_blank');if(!opened)window.location.assign(whatsappUrl);}
+            catch(err){window.location.assign(whatsappUrl);}
+        }catch(err){
             console.warn('Pedido de transferencia pendiente de reintentar:',id,err);
-            if(transferOrderRef.current.id===id)
-                setTransferSyncNotice('Pedido '+id+' conservado en este dispositivo. Enviá el WhatsApp para que Lucas tenga el detalle.');
-        });
-        setTransferWhatsappBusy(false);
+            setTransferSyncNotice('No se confirmó el pedido '+id+'. Conservá la selección y tocá el botón para reintentar.');
+        }finally{setTransferWhatsappBusy(false);}
     };
     // Las consultas de álbumes completos no pasan por Mercado Pago. Primero
     // registramos un pedido resumido para no perder solicitudes grandes en Firebase.
-    const requestFullAlbumWhatsapp=(album)=>{
+    const requestFullAlbumWhatsapp=async(album)=>{
         if(!album||albumWhatsappBusy)return;
         setAlbumWhatsappBusy(true);
         setCheckoutSaveError('');
-        const total=albumPriceWithDiscount(album),id=newOrderCode(),now=new Date().toISOString();
-        const order={
+        const total=albumPriceWithDiscount(album);
+        const signature=JSON.stringify([album.id,total,checkoutBuyerName,checkoutBuyerPhone]);
+        const previous=albumWhatsappOrderRef.current.signature===signature?albumWhatsappOrderRef.current.order:null;
+        const id=previous?.id||newOrderCode(),now=previous?.date||new Date().toISOString();
+        const order=previous||{
             id,date:now,kind:'album',albumId:album.id,albumName:album.name,
             albumPhotoCount:(album.photos||[]).length,total,subtotal:total,
             customerName:checkoutBuyerName||'',phone:checkoutBuyerPhone||'',
@@ -9419,6 +9456,7 @@ En breve te las preparo y te las envío por acá 😊
             items:[{id:'album-'+album.id,name:'Álbum completo',albumName:album.name,
                 albumUrl:albumUrl(album.id),price:total}]
         };
+        albumWhatsappOrderRef.current={signature,order};
         const link=new URL(otherPaymentWhatsappUrl(album));
         link.searchParams.set('text',link.searchParams.get('text')+
             '\nCódigo de consulta: '+id+'\nSolicito '+order.albumPhotoCount+' fotos del álbum.');
@@ -9426,12 +9464,17 @@ En breve te las preparo y te las envío por acá 😊
             saveLocalOrders(mergeOrders(readLocalOrders(),[order]));
             savePendingOrders(mergeOrders(readPendingOrders(),[compactOrderForScript(order)]));
         }catch(err){console.warn('Respaldo de consulta por álbum completo:',err)}
-        // Abrir WhatsApp directamente en el clic: la sincronización no bloquea el chat.
-        const opened=window.open(link.href,'_blank');
-        if(!opened)window.location.href=link.href;
-        setAlbumConsultOpen(false);
-        saveOrderRemote(order).catch(err=>console.warn('Consulta pendiente de sincronizar:',err))
-            .finally(()=>setAlbumWhatsappBusy(false));
+        try{
+            const result=await saveOrderRemote(order);
+            if(!result||!(result.firebase||result.script)){
+                setCheckoutSaveError('No se confirmó la consulta '+id+'. Volvé a tocar el botón para reintentar con el mismo código.');
+                return;
+            }
+            setAlbumConsultOpen(false);
+            try{const opened=window.open(link.href,'_blank');if(!opened)window.location.assign(link.href);}
+            catch(err){window.location.assign(link.href);}
+        }catch(err){setCheckoutSaveError('No se pudo registrar la consulta '+id+'. Reintentá sin cerrar esta pantalla.');}
+        finally{setAlbumWhatsappBusy(false);}
     };
     // En un celular la entrega debe ser individual, sin ZIP ni descargas programáticas.
     const mpMobileDelivery=()=>{
@@ -9669,12 +9712,7 @@ En breve te las preparo y te las envío por acá 😊
                 localStorage.setItem('LA_RECOVER_CART',JSON.stringify(cart));
             }catch(localErr){console.warn('No se pudo preparar el respaldo local del pedido.',localErr)}
 
-            // Abrir el destino inmediatamente mientras seguimos en el gesto del usuario.
-            // Esto evita que los navegadores móviles bloqueen la apertura y elimina la espera percibida.
-            const opened=window.open(whatsappUrl,'_blank');
-            if(!opened) window.location.href=whatsappUrl;
-
-            // La sincronización remota continúa sin bloquear la apertura de WhatsApp.
+            // No abandonar el checkout hasta confirmar que el pedido quedó registrado.
             saveOrderRemote(pkg.orderData).then(status=>{
                 const confirmed=status&&Boolean(status.firebase||status.script);
                 try{
@@ -9684,12 +9722,14 @@ En breve te las preparo y te las envío por acá 😊
                 if(confirmed){
                     setAdminMessage(`Pedido ${fixedCode} guardado correctamente.`);
                     setCart([]);setCheckoutOpen(false);setAppliedCoupon(null);setCheckoutCoupon('');setCouponMessage('');setCheckoutPrint(false);setPrintedPhotoIds([]);
+                    try{const opened=window.open(whatsappUrl,'_blank');if(!opened)window.location.assign(whatsappUrl);}
+                    catch(err){window.location.assign(whatsappUrl);}
                 }else{
-                    setCheckoutSaveError('');
+                    setCheckoutSaveError('No se confirmó el pedido '+fixedCode+'. Tus fotos siguen seleccionadas: reintentá.');
                 }
             }).catch(err=>{
                 console.warn('Sincronización diferida del pedido:',err);
-                setCheckoutSaveError('');
+                setCheckoutSaveError('No se pudo registrar el pedido '+fixedCode+'. Tus fotos siguen seleccionadas: reintentá.');
             }).finally(()=>{orderSavingRef.current=false;setCheckoutSaving(false)});
         }catch(err){
             orderSavingRef.current=false;setCheckoutSaving(false);
@@ -11232,7 +11272,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                                 placeholder:"Tu WhatsApp (opcional)",type:"tel",autoComplete:"tel","aria-label":"Teléfono de contacto"})),
                         React.createElement("button",{type:"button",className:"la-album-consult-whatsapp",
                             onClick:()=>requestFullAlbumWhatsapp(currentAlbum),disabled:albumWhatsappBusy},
-                            React.createElement("i",{className:"fab fa-whatsapp"})," Consultar con Lucas por WhatsApp"),
+                            React.createElement("i",{className:"fab fa-whatsapp"}),albumWhatsappBusy?" Registrando consulta…":" Consultar con Lucas por WhatsApp"),
                         checkoutSaveError&&React.createElement("p",{role:"alert"},checkoutSaveError))),
                 React.createElement("div", { className: "mb-5 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-3"+(currentAlbum.isEvent?" la-event-gallery-content":"") },
                     React.createElement("div", { className: "min-w-0" },
@@ -11705,7 +11745,7 @@ React.createElement("div", { id: "order-search-panel", hidden:adminPanelTab!=='p
                         MP_TRIAL_ENABLED?"Compra ficticia con la cuenta de prueba.":"Pago seguro. Tus fotos se habilitan al aprobarse el pago."),
                     React.createElement("button",{type:"button",onClick:startOtherPaymentWhatsapp,disabled:!checkoutBuyerComplete||transferWhatsappBusy||!selectedPhotos.length,className:"other-payment-button"},
                         React.createElement("i",{className:"fab fa-whatsapp","aria-hidden":true}),
-                        React.createElement("span",null,transferWhatsappBusy?"Abriendo WhatsApp…":manualEventCoupon?"Confirmar pedido con cupón por WhatsApp":"Hablar con Lucas para abonar por transferencia"),
+                        React.createElement("span",null,transferWhatsappBusy?"Registrando pedido…":manualEventCoupon?"Confirmar pedido con cupón por WhatsApp":"Hablar con Lucas para abonar por transferencia"),
                         React.createElement("i",{className:"fas fa-arrow-up-right-from-square","aria-hidden":true})),
                     React.createElement("p",{className:"other-payment-hint"},manualEventCoupon?"Si el total es $0, no necesitás pagar; coordiná la entrega con Lucas.":"Coordiná una transferencia directamente con Lucas Abraham por WhatsApp."),
                     transferSyncNotice&&React.createElement("p",{role:"status",className:"text-xs text-amber-200 mt-2"},transferSyncNotice),
